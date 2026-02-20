@@ -1,0 +1,8 @@
+# 忽略 ai_model 整个目录（所有层级的 ai_model 都忽略）
+ai_model/
+# 忽略敏感数据库目录
+db_data/
+# 忽略单个敏感文件
+secret.db
+# 忽略日志文件
+*.log

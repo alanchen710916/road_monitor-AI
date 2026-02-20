@@ -1,0 +1,60 @@
+{
+  "_comment": "道路养护智能巡检APP - 数据管道配置文件模板",
+  
+  "output_dir": "./pipeline_output",
+  
+  "database": {
+    "_comment": "数据库连接配置（如使用数据库方式）",
+    "enabled": false,
+    "type": "mysql",
+    "host": "your-db-host.com",
+    "port": 3306,
+    "database": "road_inspection",
+    "username": "your_username",
+    "password": "your_password"
+  },
+  
+  "labeling": {
+    "_comment": "自动标注配置",
+    "enabled": true,
+    "model_path": "./models/yolov8n-seg.pt",
+    "confidence_threshold": 0.5,
+    "auto_label_unlabeled": true
+  },
+  
+  "media": {
+    "_comment": "多媒体处理配置",
+    "enabled": true,
+    "process_audio": true,
+    "process_video": true,
+    "frame_interval": 30
+  },
+  
+  "training": {
+    "_comment": "模型训练配置",
+    "enabled": false,
+    "model_size": "m",
+    "epochs": 100,
+    "batch_size": 16,
+    "img_size": 640
+  },
+  
+  "categories": {
+    "_comment": "病害类别映射（可根据企业标准自定义）",
+    "crack": "裂缝",
+    "pothole": "坑槽",
+    "rutting": "车辙",
+    "patch": "修补",
+    "shoving": "拥包",
+    "bleeding": "泛油",
+    "segregation": "离析",
+    "loose": "松散",
+    "settlement": "沉降",
+    "edge_crack": "边坡裂缝",
+    "transverse_crack": "横向裂缝",
+    "longitudinal_crack": "纵向裂缝",
+    "alligator_crack": "龟裂",
+    "blocking": "板块破碎",
+    "peeling": "剥落"
+  }
+}

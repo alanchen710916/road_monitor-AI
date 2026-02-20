@@ -1,0 +1,3558 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>道路养护智能巡检系统</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- 高德地图 API -->
+    <script src="https://webapi.amap.com/maps?v=2.0&key=7e81719b51a41b184c568f6a03fc6c30&plugin=AMap.Geolocation,AMap.Geocoder,AMap.PlaceSearch,AMap.Marker,AMap.InfoWindow,AMap.TileLayer.Traffic,AMap.ToolBar,AMap.Scale"></script>
+    <!-- 天地图 API -->
+    <script src="https://api.tianditu.gov.cn/api?v=4.0&tk=598e7ccd352bd6567e3fc8d6aeb8c069"></script>
+    <style>
+        :root {
+            --primary: #2563eb; --primary-dark: #1d4ed8; --primary-light: #3b82f6;
+            --secondary: #f59e0b; --success: #10b981; --danger: #ef4444;
+            --warning: #f59e0b; --info: #06b6d4; --dark: #1e293b;
+            --gray: #64748b; --gray-light: #94a3b8; --bg: #f1f5f9;
+            --card-bg: #ffffff;
+            --gradient-1: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --gradient-2: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            --gradient-3: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            --gradient-4: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+            --shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
+            --shadow-lg: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif; background: var(--bg); overflow-x: hidden; color: var(--dark); }
+        .app-container { max-width: 100%; margin: 0 auto; min-height: 100vh; position: relative; }
+        .kimi-chat-button, .kimi-float-button, [class*="kimi"], #kimi-chat-container { display: none !important; }
+        
+        /* 登录页 */
+        .login-page { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--gradient-1); z-index: 1000; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px; }
+        .login-page::before { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"); pointer-events: none; }
+        .login-logo { text-align: center; margin-bottom: 30px; position: relative; z-index: 1; }
+        .login-logo-icon { width: 100px; height: 100px; background: rgba(255,255,255,0.2); border-radius: 24px; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.3); box-shadow: 0 8px 32px rgba(0,0,0,0.2); }
+        .login-logo-icon i { font-size: 50px; color: white; }
+        .login-logo h1 { color: white; font-size: 26px; font-weight: 700; text-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        .login-logo p { color: rgba(255,255,255,0.8); font-size: 14px; margin-top: 8px; }
+        .login-form { background: rgba(255,255,255,0.95); border-radius: 24px; padding: 35px; width: 100%; max-width: 380px; box-shadow: var(--shadow-lg); position: relative; z-index: 1; backdrop-filter: blur(10px); }
+        .login-tabs { display: flex; gap: 10px; margin-bottom: 25px; }
+        .login-tab { flex: 1; padding: 12px; background: #f1f5f9; border: none; border-radius: 12px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.3s; color: var(--gray); }
+        .login-tab.active { background: var(--primary); color: white; box-shadow: 0 4px 12px rgba(37,99,235,0.3); }
+        .form-group { margin-bottom: 18px; position: relative; }
+        .form-group label { display: block; margin-bottom: 6px; color: var(--dark); font-size: 13px; font-weight: 500; }
+        .form-group input { width: 100%; padding: 14px 45px 14px 15px; border: 2px solid #e2e8f0; border-radius: 12px; font-size: 15px; transition: all 0.3s; background: #f8fafc; }
+        .form-group input:focus { outline: none; border-color: var(--primary); background: white; box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+        .form-group i { position: absolute; right: 15px; top: 42px; color: var(--gray-light); }
+        .password-toggle { position: absolute; right: 15px; top: 42px; cursor: pointer; color: var(--gray-light); transition: color 0.3s; }
+        .password-toggle:hover { color: var(--primary); }
+        .login-btn { width: 100%; padding: 16px; background: var(--gradient-1); color: white; border: none; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; transition: all 0.3s; box-shadow: 0 4px 12px rgba(102,126,234,0.4); }
+        .login-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(102,126,234,0.5); }
+        .login-btn:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+        .loading-spinner { display: inline-block; width: 18px; height: 18px; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; margin-right: 8px; vertical-align: middle; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .guest-hint { text-align: center; margin-top: 20px; padding-top: 20px; border-top: 1px solid #e2e8f0; }
+        .guest-hint p { color: var(--gray); font-size: 13px; margin-bottom: 10px; }
+        .guest-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; background: var(--gradient-4); color: white; border: none; border-radius: 20px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.3s; }
+        .guest-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(67,233,123,0.4); }
+        .copyright-info { position: absolute; bottom: 20px; left: 0; right: 0; text-align: center; color: rgba(255,255,255,0.5); font-size: 11px; z-index: 1; }
+        .copyright-info p { margin: 2px 0; }
+        
+        /* 主页面 */
+        .main-page { display: none; min-height: 100vh; padding-bottom: 90px; }
+        .header { background: var(--gradient-1); color: white; padding: 20px; position: sticky; top: 0; z-index: 100; border-radius: 0 0 24px 24px; box-shadow: 0 4px 20px rgba(102,126,234,0.3); }
+        .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .header h1 { font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+        .header h1 i { font-size: 24px; }
+        .header-actions { display: flex; gap: 15px; }
+        .header-actions i { font-size: 20px; cursor: pointer; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.15); border-radius: 12px; transition: all 0.3s; }
+        .header-actions i:hover { background: rgba(255,255,255,0.25); }
+        .road-info { background: rgba(255,255,255,0.15); border-radius: 16px; padding: 16px; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.2); cursor: pointer; transition: all 0.3s; }
+        .road-info:hover { background: rgba(255,255,255,0.2); }
+        .road-name { font-size: 18px; font-weight: 700; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+        .road-name i { color: #fbbf24; }
+        .road-meta { font-size: 13px; opacity: 0.9; display: flex; gap: 15px; flex-wrap: wrap; }
+        .road-meta span { display: flex; align-items: center; gap: 5px; }
+        
+        /* 首页地图容器 - 暗色背景 */
+        .home-map-section { position: relative; width: 100%; height: 320px; margin: 15px 0; border-radius: 20px; overflow: hidden; }
+        #homeMap { width: 100%; height: 100%; }
+        .home-map-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(30,41,59,0.75); pointer-events: none; z-index: 10; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: all 0.3s; }
+        .home-map-overlay.active { background: rgba(30,41,59,0.3); }
+        .home-map-hint { color: white; font-size: 14px; background: rgba(0,0,0,0.6); padding: 12px 20px; border-radius: 25px; display: inline-flex; align-items: center; gap: 8px; backdrop-filter: blur(10px); margin-bottom: 15px; }
+        .home-location-badge { color: rgba(255,255,255,0.9); font-size: 13px; background: rgba(37,99,235,0.8); padding: 8px 16px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px; backdrop-filter: blur(10px); }
+        
+        .camera-section { padding: 0 20px 20px; }
+        .camera-btn-main { width: 100%; padding: 22px; background: var(--gradient-4); color: white; border: none; border-radius: 20px; font-size: 18px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 12px; box-shadow: 0 8px 25px rgba(67,233,123,0.4); transition: all 0.3s; position: relative; overflow: hidden; }
+        .camera-btn-main::before { content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent); transition: left 0.5s; }
+        .camera-btn-main:hover::before { left: 100%; }
+        .camera-btn-main:hover { transform: translateY(-3px); box-shadow: 0 12px 35px rgba(67,233,123,0.5); }
+        .camera-btn-main i { font-size: 28px; }
+        
+        .stats-section { padding: 0 20px 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        .stat-card { background: var(--card-bg); border-radius: 16px; padding: 18px 10px; text-align: center; box-shadow: var(--shadow); transition: all 0.3s; border: 1px solid #e2e8f0; }
+        .stat-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+        .stat-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; margin: 0 auto 10px; font-size: 20px; }
+        .stat-icon.blue { background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%); color: #2563eb; }
+        .stat-icon.orange { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); color: #f59e0b; }
+        .stat-icon.red { background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%); color: #ef4444; }
+        .stat-number { font-size: 26px; font-weight: 800; color: var(--dark); }
+        .stat-label { font-size: 12px; color: var(--gray); margin-top: 4px; font-weight: 500; }
+        
+        .recent-section { padding: 0 20px 20px; }
+        .section-title { font-size: 16px; font-weight: 700; margin-bottom: 15px; color: var(--dark); display: flex; align-items: center; gap: 8px; }
+        .section-title i { color: var(--primary); }
+        .record-list { display: flex; flex-direction: column; gap: 12px; }
+        .record-card { background: var(--card-bg); border-radius: 16px; padding: 16px; box-shadow: var(--shadow); border: 1px solid #e2e8f0; cursor: pointer; transition: all 0.3s; }
+        .record-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); border-color: var(--primary-light); }
+        .record-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+        .record-type { display: flex; align-items: center; gap: 8px; }
+        .record-type-icon { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+        .record-type-icon.crack { background: #fee2e2; color: #ef4444; }
+        .record-type-icon.pothole { background: #fef3c7; color: #f59e0b; }
+        .record-type-icon.other { background: #e0e7ff; color: #6366f1; }
+        .record-type-text { font-size: 14px; font-weight: 600; }
+        .record-status { padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 500; }
+        .record-status.pending { background: #fef3c7; color: #92400e; }
+        .record-status.processing { background: #dbeafe; color: #1e40af; }
+        .record-status.completed { background: #d1fae5; color: #065f46; }
+        .record-info { display: flex; gap: 15px; font-size: 12px; color: var(--gray); flex-wrap: wrap; }
+        .record-info span { display: flex; align-items: center; gap: 4px; }
+        .empty-state { text-align: center; padding: 40px 20px; color: var(--gray); }
+        .empty-state i { font-size: 48px; margin-bottom: 15px; opacity: 0.5; }
+        .empty-state p { font-size: 14px; }
+        
+        /* 底部导航 */
+        .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: white; display: flex; justify-content: space-around; padding: 10px 0 25px; box-shadow: 0 -4px 20px rgba(0,0,0,0.08); border-radius: 24px 24px 0 0; z-index: 1000; }
+        .nav-item { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 20px; cursor: pointer; transition: all 0.3s; border-radius: 16px; }
+        .nav-item:hover { background: #f1f5f9; }
+        .nav-item.active { color: var(--primary); }
+        .nav-item i { font-size: 22px; }
+        .nav-item span { font-size: 11px; font-weight: 500; }
+        .nav-item.center-btn { background: var(--gradient-1); color: white; width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-top: -25px; box-shadow: 0 8px 20px rgba(102,126,234,0.5); border: 4px solid white; }
+        .nav-item.center-btn i { font-size: 26px; }
+        .nav-item.center-btn span { display: none; }
+        
+        /* 页面内容 */
+        .page-content { display: none; padding: 20px; }
+        .page-content.active { display: block; }
+        
+        /* 统计页面 */
+        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-bottom: 20px; }
+        .stats-card-large { background: var(--card-bg); border-radius: 20px; padding: 20px; box-shadow: var(--shadow); border: 1px solid #e2e8f0; }
+        .stats-card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; }
+        .stats-card-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+        .stats-card-title { font-size: 14px; color: var(--gray); }
+        .stats-card-value { font-size: 28px; font-weight: 800; color: var(--dark); }
+        .chart-placeholder { height: 150px; background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--gray); font-size: 14px; }
+        
+        /* 我的页面 */
+        .profile-header { background: var(--gradient-1); border-radius: 20px; padding: 25px; color: white; margin-bottom: 20px; }
+        .profile-info { display: flex; align-items: center; gap: 15px; }
+        .profile-avatar { width: 70px; height: 70px; background: rgba(255,255,255,0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 32px; border: 3px solid rgba(255,255,255,0.3); }
+        .profile-name { font-size: 20px; font-weight: 700; margin-bottom: 5px; }
+        .profile-role { font-size: 13px; opacity: 0.9; background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 12px; display: inline-block; }
+        .menu-list { background: var(--card-bg); border-radius: 20px; overflow: hidden; box-shadow: var(--shadow); border: 1px solid #e2e8f0; }
+        .menu-item { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; border-bottom: 1px solid #f1f5f9; cursor: pointer; transition: all 0.3s; }
+        .menu-item:last-child { border-bottom: none; }
+        .menu-item:hover { background: #f8fafc; }
+        .menu-item-left { display: flex; align-items: center; gap: 15px; }
+        .menu-item-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+        .menu-item-icon.blue { background: #dbeafe; color: #2563eb; }
+        .menu-item-icon.green { background: #d1fae5; color: #059669; }
+        .menu-item-icon.orange { background: #fef3c7; color: #d97706; }
+        .menu-item-icon.red { background: #fee2e2; color: #dc2626; }
+        .menu-item-icon.purple { background: #f3e8ff; color: #9333ea; }
+        .menu-item-text { font-size: 15px; font-weight: 500; }
+        .menu-item-right { display: flex; align-items: center; gap: 8px; color: var(--gray-light); }
+        .menu-item-right i { font-size: 14px; }
+        
+        /* 模态框 */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 2000; justify-content: center; align-items: flex-end; backdrop-filter: blur(5px); }
+        .modal.active { display: flex; }
+        .modal-content { background: white; border-radius: 24px 24px 0 0; width: 100%; max-height: 90vh; overflow-y: auto; animation: slideUp 0.3s ease-out; }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        .modal-header { padding: 20px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; background: white; z-index: 10; border-radius: 24px 24px 0 0; }
+        .modal-title { font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+        .modal-close { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.3s; background: #f1f5f9; border: none; font-size: 18px; }
+        .modal-close:hover { background: #e2e8f0; }
+        .modal-body { padding: 20px; }
+        
+        /* 拍照模态框 */
+        .camera-preview { width: 100%; height: 300px; background: #1e293b; border-radius: 16px; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; overflow: hidden; position: relative; }
+        .camera-preview video, .camera-preview img, .camera-preview canvas { width: 100%; height: 100%; object-fit: cover; }
+        .camera-placeholder { text-align: center; color: white; }
+        .camera-placeholder i { font-size: 60px; margin-bottom: 15px; opacity: 0.5; }
+        .camera-controls { display: flex; gap: 15px; justify-content: center; }
+        .camera-btn { padding: 14px 28px; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.3s; border: none; display: flex; align-items: center; gap: 8px; }
+        .camera-btn.primary { background: var(--gradient-1); color: white; box-shadow: 0 4px 12px rgba(102,126,234,0.4); }
+        .camera-btn.secondary { background: #f1f5f9; color: var(--dark); }
+        .camera-btn:hover { transform: translateY(-2px); }
+        
+        /* AI分析结果 */
+        .ai-result { background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border-radius: 16px; padding: 20px; margin-top: 20px; border: 1px solid #bbf7d0; }
+        .ai-result-header { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; }
+        .ai-result-header i { font-size: 24px; color: #059669; }
+        .ai-result-title { font-size: 16px; font-weight: 700; color: #065f46; }
+        .ai-result-content { display: grid; gap: 12px; }
+        .ai-result-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 15px; background: white; border-radius: 10px; }
+        .ai-result-label { font-size: 14px; color: var(--gray); }
+        .ai-result-value { font-size: 14px; font-weight: 600; color: var(--dark); }
+        .severity-high { color: #dc2626; }
+        .severity-medium { color: #d97706; }
+        .severity-low { color: #059669; }
+        
+        /* 道路选择模态框 */
+        .search-box { position: relative; margin-bottom: 15px; }
+        .search-box input { width: 100%; padding: 14px 45px 14px 15px; border: 2px solid #e2e8f0; border-radius: 12px; font-size: 15px; transition: all 0.3s; }
+        .search-box input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+        .search-box i { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); color: var(--gray-light); }
+        .search-btn { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); padding: 8px 16px; background: var(--primary); color: white; border: none; border-radius: 8px; font-size: 13px; cursor: pointer; }
+        .road-list { max-height: 300px; overflow-y: auto; }
+        .road-item { display: flex; align-items: center; justify-content: space-between; padding: 15px; border-bottom: 1px solid #f1f5f9; cursor: pointer; transition: all 0.3s; }
+        .road-item:hover { background: #f8fafc; }
+        .road-item-left { display: flex; align-items: center; gap: 12px; }
+        .road-item-icon { width: 40px; height: 40px; background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #2563eb; font-size: 18px; }
+        .road-item-info h4 { font-size: 15px; font-weight: 600; margin-bottom: 3px; }
+        .road-item-info p { font-size: 12px; color: var(--gray); }
+        .road-item-check { width: 24px; height: 24px; border: 2px solid #e2e8f0; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; transition: all 0.3s; }
+        .road-item-check.active { background: var(--primary); border-color: var(--primary); }
+        
+        /* 搜索结果地图 */
+        .search-result-map { width: 100%; height: 180px; border-radius: 12px; margin: 15px 0; overflow: hidden; border: 2px solid #e2e8f0; }
+        #searchResultMap { width: 100%; height: 100%; }
+        .search-result-item { padding: 12px 15px; background: #f8fafc; border-radius: 10px; margin-bottom: 10px; cursor: pointer; transition: all 0.3s; border: 2px solid transparent; }
+        .search-result-item:hover { border-color: var(--primary-light); background: #f0f7ff; }
+        .search-result-item.active { border-color: var(--primary); background: #eff6ff; }
+        .search-result-name { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+        .search-result-address { font-size: 12px; color: var(--gray); }
+        .search-loading { text-align: center; padding: 30px; color: var(--gray); }
+        .search-loading i { font-size: 24px; animation: spin 1s linear infinite; margin-bottom: 10px; display: block; }
+        
+        /* 病害类型选择 */
+        .disease-types { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 15px; }
+        .disease-type-item { display: flex; align-items: center; gap: 10px; padding: 14px; background: #f8fafc; border-radius: 12px; cursor: pointer; transition: all 0.3s; border: 2px solid transparent; }
+        .disease-type-item:hover { border-color: var(--primary-light); }
+        .disease-type-item.selected { border-color: var(--primary); background: #eff6ff; }
+        .disease-type-checkbox { width: 22px; height: 22px; border: 2px solid #e2e8f0; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: white; transition: all 0.3s; }
+        .disease-type-item.selected .disease-type-checkbox { background: var(--primary); border-color: var(--primary); }
+        .disease-type-label { font-size: 14px; font-weight: 500; }
+        
+        /* 道路详情 */
+        .road-detail-section { background: var(--card-bg); border-radius: 16px; padding: 20px; margin-bottom: 15px; box-shadow: var(--shadow); border: 1px solid #e2e8f0; }
+        .road-detail-title { font-size: 15px; font-weight: 700; margin-bottom: 15px; display: flex; align-items: center; gap: 8px; color: var(--dark); }
+        .road-detail-title i { color: var(--primary); }
+        .road-detail-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+        .road-detail-item { padding: 12px; background: #f8fafc; border-radius: 10px; }
+        .road-detail-label { font-size: 12px; color: var(--gray); margin-bottom: 4px; }
+        .road-detail-value { font-size: 14px; font-weight: 600; color: var(--dark); }
+        
+        /* 表单输入 */
+        .form-textarea { width: 100%; padding: 14px; border: 2px solid #e2e8f0; border-radius: 12px; font-size: 14px; resize: vertical; min-height: 100px; font-family: inherit; transition: all 0.3s; }
+        .form-textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+        
+        /* 语音输入 */
+        .voice-input-btn { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 14px; background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); border: 2px dashed #f59e0b; border-radius: 12px; cursor: pointer; transition: all 0.3s; color: #92400e; font-weight: 500; }
+        .voice-input-btn:hover { background: linear-gradient(135deg, #fde68a 0%, #fcd34d 100%); }
+        .voice-input-btn.recording { animation: pulse 1.5s infinite; background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%); border-color: #ef4444; color: #dc2626; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+        
+        /* 提交按钮 */
+        .submit-btn { width: 100%; padding: 16px; background: var(--gradient-1); color: white; border: none; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; transition: all 0.3s; box-shadow: 0 4px 12px rgba(102,126,234,0.4); margin-top: 20px; }
+        .submit-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(102,126,234,0.5); }
+        .submit-btn:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+        
+        /* 个人资料编辑 */
+        .edit-form { display: flex; flex-direction: column; gap: 15px; }
+        .edit-form .form-group { margin-bottom: 0; }
+        .edit-form .form-group label { margin-bottom: 6px; }
+        .edit-form .form-group input { padding: 12px 15px; }
+        
+        /* 记录详情 */
+        .detail-image { width: 100%; height: 200px; object-fit: cover; border-radius: 12px; margin-bottom: 15px; }
+        .detail-section { margin-bottom: 20px; }
+        .detail-section-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; color: var(--dark); display: flex; align-items: center; gap: 8px; }
+        .detail-section-title i { color: var(--primary); }
+        .detail-info-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+        .detail-info-item { background: #f8fafc; padding: 12px; border-radius: 10px; }
+        .detail-info-label { font-size: 12px; color: var(--gray); margin-bottom: 4px; }
+        .detail-info-value { font-size: 14px; font-weight: 600; color: var(--dark); }
+        .detail-description { background: #f8fafc; padding: 15px; border-radius: 10px; font-size: 14px; line-height: 1.6; color: var(--dark); }
+        
+        /* 管理后台 */
+        .admin-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px; }
+        .admin-stat-card { background: var(--card-bg); border-radius: 16px; padding: 18px; box-shadow: var(--shadow); border: 1px solid #e2e8f0; }
+        .admin-stat-value { font-size: 32px; font-weight: 800; color: var(--primary); margin-bottom: 5px; }
+        .admin-stat-label { font-size: 13px; color: var(--gray); }
+        .user-list { max-height: 400px; overflow-y: auto; }
+        .user-item { display: flex; align-items: center; justify-content: space-between; padding: 15px; border-bottom: 1px solid #f1f5f9; }
+        .user-item-left { display: flex; align-items: center; gap: 12px; }
+        .user-avatar { width: 44px; height: 44px; background: var(--gradient-1); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 18px; font-weight: 600; }
+        .user-info h4 { font-size: 15px; font-weight: 600; margin-bottom: 3px; }
+        .user-info p { font-size: 12px; color: var(--gray); }
+        .user-status { padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 500; }
+        .user-status.online { background: #d1fae5; color: #065f46; }
+        .user-status.offline { background: #e2e8f0; color: var(--gray); }
+        
+        /* 提示消息 */
+        .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-100px); background: var(--dark); color: white; padding: 14px 24px; border-radius: 12px; font-size: 14px; font-weight: 500; z-index: 3000; opacity: 0; transition: all 0.3s; box-shadow: 0 8px 20px rgba(0,0,0,0.2); display: flex; align-items: center; gap: 10px; }
+        .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+        .toast.success { background: #059669; }
+        .toast.error { background: #dc2626; }
+        .toast.warning { background: #d97706; }
+        
+        /* 地图页面 */
+        .map-page { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: white; z-index: 1500; flex-direction: column; }
+        .map-page.active { display: flex; }
+        .map-header { background: white; padding: 15px 20px; display: flex; align-items: center; gap: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); z-index: 10; }
+        .map-back { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.3s; background: #f1f5f9; border: none; font-size: 18px; }
+        .map-back:hover { background: #e2e8f0; }
+        .map-title { flex: 1; font-size: 18px; font-weight: 700; }
+        .map-container { flex: 1; position: relative; }
+        #fullMap { width: 100%; height: 100%; }
+        .map-controls { position: absolute; bottom: 30px; right: 20px; display: flex; flex-direction: column; gap: 10px; z-index: 100; }
+        .map-control-btn { width: 48px; height: 48px; background: white; border-radius: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); border: none; font-size: 20px; color: var(--dark); transition: all 0.3s; }
+        .map-control-btn:hover { background: var(--primary); color: white; }
+        .map-search-panel { position: absolute; top: 70px; left: 20px; right: 20px; background: white; border-radius: 16px; padding: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.15); z-index: 100; max-height: 60vh; overflow-y: auto; }
+        
+        /* 响应式 */
+        @media (min-width: 768px) { .app-container { max-width: 414px; margin: 0 auto; box-shadow: 0 0 40px rgba(0,0,0,0.2); } }
+        
+        /* 市民监督功能样式 */
+        .citizen-page { display: none; min-height: 100vh; padding-bottom: 90px; }
+        .citizen-page.active { display: block; }
+        .citizen-header { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; padding: 20px; border-radius: 0 0 24px 24px; box-shadow: 0 4px 20px rgba(240,147,251,0.3); }
+        .citizen-header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .citizen-header h1 { font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+        .citizen-code-card { background: rgba(255,255,255,0.2); border-radius: 16px; padding: 20px; text-align: center; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.3); }
+        .citizen-code-label { font-size: 13px; opacity: 0.9; margin-bottom: 10px; }
+        .citizen-code-value { font-size: 24px; font-weight: 800; font-family: 'Courier New', monospace; letter-spacing: 2px; margin-bottom: 15px; }
+        .citizen-code-actions { display: flex; gap: 10px; justify-content: center; }
+        .citizen-code-btn { padding: 8px 16px; background: rgba(255,255,255,0.2); border: none; border-radius: 20px; color: white; font-size: 12px; cursor: pointer; transition: all 0.3s; }
+        .citizen-code-btn:hover { background: rgba(255,255,255,0.3); }
+        .citizen-stats-banner { background: var(--card-bg); margin: 15px 20px; border-radius: 16px; padding: 15px; box-shadow: var(--shadow); display: flex; justify-content: space-around; text-align: center; }
+        .citizen-stat-item h4 { font-size: 20px; font-weight: 800; color: var(--primary); }
+        .citizen-stat-item p { font-size: 12px; color: var(--gray); margin-top: 4px; }
+        .citizen-upload-options { padding: 0 20px 20px; }
+        .citizen-upload-title { font-size: 16px; font-weight: 700; margin-bottom: 15px; color: var(--dark); }
+        .citizen-upload-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        .citizen-upload-btn { background: var(--card-bg); border-radius: 16px; padding: 20px 10px; text-align: center; box-shadow: var(--shadow); border: 2px solid transparent; cursor: pointer; transition: all 0.3s; }
+        .citizen-upload-btn:hover { border-color: var(--primary-light); transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+        .citizen-upload-btn i { font-size: 32px; margin-bottom: 10px; display: block; }
+        .citizen-upload-btn.photo i { color: #2563eb; }
+        .citizen-upload-btn.video i { color: #f59e0b; }
+        .citizen-upload-btn.voice i { color: #10b981; }
+        .citizen-upload-btn span { font-size: 13px; font-weight: 500; color: var(--dark); }
+        .road-type-section { padding: 0 20px 20px; }
+        .road-type-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .road-type-btn { background: var(--card-bg); border-radius: 12px; padding: 14px; text-align: center; border: 2px solid #e2e8f0; cursor: pointer; transition: all 0.3s; font-size: 13px; }
+        .road-type-btn:hover { border-color: var(--primary-light); background: #f8fafc; }
+        .road-type-btn.selected { border-color: var(--primary); background: #eff6ff; color: var(--primary); font-weight: 600; }
+        .citizen-records-section { padding: 0 20px 20px; }
+        .citizen-record-item { background: var(--card-bg); border-radius: 16px; padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow); border: 1px solid #e2e8f0; }
+        .citizen-record-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .citizen-record-id { font-size: 13px; color: var(--gray); }
+        .citizen-record-status { padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 500; }
+        .citizen-record-status.pending { background: #fef3c7; color: #92400e; }
+        .citizen-record-status.reviewing { background: #dbeafe; color: #1e40af; }
+        .citizen-record-status.approved { background: #d1fae5; color: #065f46; }
+        .citizen-record-status.rejected { background: #fee2e2; color: #991b1b; }
+        .citizen-record-info { font-size: 13px; color: var(--dark); margin-bottom: 8px; }
+        .citizen-record-info i { color: var(--gray-light); margin-right: 6px; }
+        .citizen-record-progress { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+        .citizen-progress-bar { flex: 1; height: 6px; background: #e2e8f0; border-radius: 3px; overflow: hidden; }
+        .citizen-progress-fill { height: 100%; background: linear-gradient(90deg, #667eea 0%, #764ba2 100%); border-radius: 3px; transition: width 0.3s; }
+        .citizen-progress-text { font-size: 11px; color: var(--gray); }
+        .citizen-bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: white; display: flex; justify-content: space-around; padding: 10px 0 25px; box-shadow: 0 -4px 20px rgba(0,0,0,0.08); border-radius: 24px 24px 0 0; z-index: 1000; }
+        .citizen-nav-item { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 20px; cursor: pointer; transition: all 0.3s; border-radius: 16px; color: var(--gray); }
+        .citizen-nav-item:hover { background: #f1f5f9; }
+        .citizen-nav-item.active { color: #f5576c; }
+        .citizen-nav-item i { font-size: 22px; }
+        .citizen-nav-item span { font-size: 11px; font-weight: 500; }
+        .citizen-nav-item.center-btn { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white; width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-top: -25px; box-shadow: 0 8px 20px rgba(240,147,251,0.5); border: 4px solid white; }
+        .citizen-nav-item.center-btn span { display: none; }
+        .citizen-success-modal { text-align: center; padding: 30px 20px; }
+        .citizen-success-icon { width: 80px; height: 80px; background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; font-size: 40px; color: #059669; }
+        .citizen-success-title { font-size: 22px; font-weight: 700; color: var(--dark); margin-bottom: 10px; }
+        .citizen-success-code { font-size: 16px; color: var(--gray); margin-bottom: 20px; }
+        .citizen-success-code span { font-family: 'Courier New', monospace; font-weight: 700; color: var(--primary); }
+        .citizen-progress-steps { display: flex; justify-content: space-between; margin: 20px 0; padding: 0 10px; }
+        .citizen-step { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+        .citizen-step-dot { width: 24px; height: 24px; border-radius: 50%; background: #e2e8f0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: white; }
+        .citizen-step-dot.active { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .citizen-step-dot.completed { background: #10b981; }
+        .citizen-step-label { font-size: 10px; color: var(--gray); }
+        .citizen-share-section { margin-top: 20px; padding-top: 20px; border-top: 1px solid #e2e8f0; }
+        .citizen-share-title { font-size: 13px; color: var(--gray); margin-bottom: 10px; }
+        .citizen-share-btns { display: flex; gap: 10px; justify-content: center; }
+        .citizen-share-btn { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; color: white; cursor: pointer; transition: all 0.3s; }
+        .citizen-share-btn.wechat { background: #07c160; }
+        .citizen-share-btn.moments { background: #07c160; }
+        .citizen-share-btn.weibo { background: #e6162d; }
+        .citizen-share-btn.link { background: var(--gray); }
+        
+        /* 随车行驶监督功能样式 */
+        .drive-monitor-page { display: none; min-height: 100vh; padding-bottom: 90px; }
+        .drive-monitor-page.active { display: block; }
+        .drive-monitor-header { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); color: white; padding: 20px; border-radius: 0 0 24px 24px; box-shadow: 0 4px 20px rgba(67,233,123,0.3); }
+        .drive-monitor-header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .drive-monitor-header h1 { font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+        .drive-status-card { background: rgba(255,255,255,0.2); border-radius: 16px; padding: 20px; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.3); }
+        .drive-status-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .drive-status-row:last-child { margin-bottom: 0; }
+        .drive-status-label { font-size: 13px; opacity: 0.9; }
+        .drive-status-value { font-size: 16px; font-weight: 700; }
+        .drive-status-value.active { color: #10b981; }
+        .drive-status-value.inactive { color: #ef4444; }
+        .drive-sensor-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 15px 20px; }
+        .drive-sensor-card { background: var(--card-bg); border-radius: 16px; padding: 16px; box-shadow: var(--shadow); border: 2px solid transparent; transition: all 0.3s; }
+        .drive-sensor-card:hover { border-color: var(--primary-light); transform: translateY(-2px); }
+        .drive-sensor-card.active { border-color: #10b981; background: #f0fdf4; }
+        .drive-sensor-card.warning { border-color: #f59e0b; background: #fffbeb; }
+        .drive-sensor-card.danger { border-color: #ef4444; background: #fef2f2; }
+        .drive-sensor-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 20px; margin-bottom: 10px; }
+        .drive-sensor-card .drive-sensor-icon { background: #dbeafe; color: #2563eb; }
+        .drive-sensor-card.active .drive-sensor-icon { background: #d1fae5; color: #059669; }
+        .drive-sensor-card.warning .drive-sensor-icon { background: #fef3c7; color: #d97706; }
+        .drive-sensor-card.danger .drive-sensor-icon { background: #fee2e2; color: #dc2626; }
+        .drive-sensor-name { font-size: 13px; font-weight: 600; color: var(--dark); margin-bottom: 4px; }
+        .drive-sensor-value { font-size: 18px; font-weight: 800; color: var(--primary); }
+        .drive-sensor-card.active .drive-sensor-value { color: #059669; }
+        .drive-sensor-card.warning .drive-sensor-value { color: #d97706; }
+        .drive-sensor-card.danger .drive-sensor-value { color: #dc2626; }
+        .drive-sensor-desc { font-size: 11px; color: var(--gray); margin-top: 4px; }
+        .drive-control-section { padding: 0 20px 20px; }
+        .drive-control-btn { width: 100%; padding: 18px; border-radius: 16px; font-size: 16px; font-weight: 700; cursor: pointer; transition: all 0.3s; border: none; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        .drive-control-btn.start { background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); color: white; box-shadow: 0 8px 20px rgba(67,233,123,0.4); }
+        .drive-control-btn.start:hover { transform: translateY(-2px); box-shadow: 0 12px 25px rgba(67,233,123,0.5); }
+        .drive-control-btn.stop { background: linear-gradient(135deg, #ef4444 0%, #f87171 100%); color: white; box-shadow: 0 8px 20px rgba(239,68,68,0.4); }
+        .drive-control-btn.stop:hover { transform: translateY(-2px); box-shadow: 0 12px 25px rgba(239,68,68,0.5); }
+        .drive-control-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+        .drive-report-section { padding: 0 20px 20px; }
+        .drive-report-card { background: var(--card-bg); border-radius: 16px; padding: 20px; box-shadow: var(--shadow); margin-bottom: 15px; }
+        .drive-report-title { font-size: 16px; font-weight: 700; color: var(--dark); margin-bottom: 15px; display: flex; align-items: center; gap: 8px; }
+        .drive-report-title i { color: var(--primary); }
+        .drive-report-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #e2e8f0; }
+        .drive-report-item:last-child { border-bottom: none; }
+        .drive-report-label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--dark); }
+        .drive-report-label i { color: var(--gray-light); width: 20px; }
+        .drive-report-value { font-size: 14px; font-weight: 600; }
+        .drive-report-value.good { color: #10b981; }
+        .drive-report-value.fair { color: #f59e0b; }
+        .drive-report-value.poor { color: #ef4444; }
+        .drive-score-circle { width: 120px; height: 120px; border-radius: 50%; background: conic-gradient(var(--primary) 0deg, var(--primary) var(--score-deg), #e2e8f0 var(--score-deg)); display: flex; align-items: center; justify-content: center; margin: 20px auto; position: relative; }
+        .drive-score-circle::before { content: ''; position: absolute; width: 100px; height: 100px; border-radius: 50%; background: white; }
+        .drive-score-value { position: relative; font-size: 36px; font-weight: 800; color: var(--primary); }
+        .drive-score-label { text-align: center; font-size: 14px; color: var(--gray); margin-top: -10px; }
+        .drive-timeline { padding: 0 20px 20px; }
+        .drive-timeline-item { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid #e2e8f0; }
+        .drive-timeline-item:last-child { border-bottom: none; }
+        .drive-timeline-time { font-size: 12px; color: var(--gray); min-width: 50px; }
+        .drive-timeline-content { flex: 1; }
+        .drive-timeline-type { font-size: 13px; font-weight: 600; color: var(--dark); margin-bottom: 2px; }
+        .drive-timeline-desc { font-size: 11px; color: var(--gray); }
+        .drive-timeline-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+        .drive-timeline-icon.bump { background: #fef3c7; color: #d97706; }
+        .drive-timeline-icon.noise { background: #dbeafe; color: #2563eb; }
+        .drive-timeline-icon.water { background: #e0e7ff; color: #4f46e5; }
+        .drive-timeline-icon.marking { background: #f3e8ff; color: #9333ea; }
+        .drive-timeline-icon.debris { background: #fee2e2; color: #dc2626; }
+        .drive-monitor-hint { background: #fef3c7; border-radius: 12px; padding: 12px 16px; margin: 0 20px 15px; display: flex; align-items: flex-start; gap: 10px; }
+        .drive-monitor-hint i { color: #d97706; font-size: 18px; margin-top: 2px; }
+        .drive-monitor-hint p { font-size: 12px; color: #92400e; line-height: 1.5; margin: 0; }
+        .drive-permission-modal { text-align: center; padding: 30px 20px; }
+        .drive-permission-icon { width: 80px; height: 80px; background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; font-size: 40px; color: #2563eb; }
+        .drive-permission-title { font-size: 20px; font-weight: 700; color: var(--dark); margin-bottom: 10px; }
+        .drive-permission-desc { font-size: 14px; color: var(--gray); margin-bottom: 20px; line-height: 1.6; }
+        .drive-permission-list { text-align: left; background: #f8fafc; border-radius: 12px; padding: 15px; margin-bottom: 20px; }
+        .drive-permission-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 13px; color: var(--dark); }
+        .drive-permission-item i { color: #10b981; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- 登录页面 -->
+        <div class="login-page" id="loginPage">
+            <div class="login-logo">
+                <div class="login-logo-icon"><i class="fas fa-road"></i></div>
+                <h1>道路养护智能巡检</h1>
+                <p>AI驱动的道路病害检测与管理系统</p>
+            </div>
+            <div class="login-form">
+                <div class="login-tabs">
+                    <button class="login-tab active" data-type="account">账号登录</button>
+                    <button class="login-tab" data-type="phone">手机登录</button>
+                </div>
+                <div id="accountLogin">
+                    <div class="form-group">
+                        <label>账号</label>
+                        <input type="text" id="loginAccount" placeholder="请输入账号" value="admin">
+                        <i class="fas fa-user"></i>
+                    </div>
+                    <div class="form-group">
+                        <label>密码</label>
+                        <input type="password" id="loginPassword" placeholder="请输入密码" value="admin123">
+                        <span class="password-toggle" onclick="togglePassword('loginPassword', this)"><i class="fas fa-eye"></i></span>
+                    </div>
+                </div>
+                <div id="phoneLogin" style="display:none;">
+                    <div class="form-group">
+                        <label>手机号</label>
+                        <input type="tel" id="loginPhone" placeholder="请输入手机号">
+                        <i class="fas fa-mobile-alt"></i>
+                    </div>
+                    <div class="form-group">
+                        <label>验证码</label>
+                        <input type="text" id="loginCode" placeholder="请输入验证码">
+                        <i class="fas fa-shield-alt"></i>
+                    </div>
+                </div>
+                <button class="login-btn" id="loginBtn" onclick="handleLogin()">登录</button>
+                <div class="guest-hint">
+                    <p>快速入口</p>
+                    <button class="guest-btn" onclick="guestLogin()" style="margin-bottom:10px;"><i class="fas fa-user-clock"></i>游客访问</button>
+                    <button class="guest-btn" onclick="enterCitizenMode()" style="margin-bottom:10px;background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);"><i class="fas fa-users"></i>市民监督上报</button>
+                    <button class="guest-btn" onclick="enterDriveMonitorMode()" style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);"><i class="fas fa-car"></i>随车行驶监督</button>
+                </div>
+            </div>
+            <div class="copyright-info">
+                <p>© 2024 道路养护智能巡检系统 v2.0</p>
+                <p>版权所有：埃万思创（上海）生物材料有限公司</p>
+                <p>Copyright © 2024 Avansicon (Shanghai) Bio-Materials Co.,Ltd.</p>
+            </div>
+        </div>
+
+        <!-- 市民监督页面 -->
+        <div class="citizen-page" id="citizenPage">
+            <!-- 市民首页 -->
+            <div class="page-content active" id="citizenHomePage">
+                <div class="citizen-header">
+                    <div class="citizen-header-top">
+                        <h1><i class="fas fa-users"></i>市民道路监督</h1>
+                        <div class="header-actions">
+                            <i class="fas fa-question-circle" onclick="showCitizenHelp()"></i>
+                        </div>
+                    </div>
+                    <div class="citizen-code-card">
+                        <div class="citizen-code-label">🆔 您的临时上报码</div>
+                        <div class="citizen-code-value" id="citizenCode">CIT-2024-00000</div>
+                        <div class="citizen-code-actions">
+                            <button class="citizen-code-btn" onclick="copyCitizenCode()"><i class="fas fa-copy"></i> 复制</button>
+                            <button class="citizen-code-btn" onclick="saveCitizenCodeImage()"><i class="fas fa-image"></i> 截图保存</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="citizen-stats-banner">
+                    <div class="citizen-stat-item">
+                        <h4 id="citizenTotalReports">12,580</h4>
+                        <p>累计上报</p>
+                    </div>
+                    <div class="citizen-stat-item">
+                        <h4 id="citizenProcessed">10,234</h4>
+                        <p>已处理</p>
+                    </div>
+                    <div class="citizen-stat-item">
+                        <h4 id="citizenTodayReports">128</h4>
+                        <p>今日上报</p>
+                    </div>
+                </div>
+                
+                <div class="citizen-upload-options">
+                    <div class="citizen-upload-title">📸 选择上报方式</div>
+                    <div class="citizen-upload-grid">
+                        <div class="citizen-upload-btn photo" onclick="openCitizenCamera()">
+                            <i class="fas fa-camera"></i>
+                            <span>拍照上报</span>
+                        </div>
+                        <div class="citizen-upload-btn video" onclick="openCitizenVideo()">
+                            <i class="fas fa-video"></i>
+                            <span>录像上报</span>
+                        </div>
+                        <div class="citizen-upload-btn voice" onclick="openCitizenVoice()">
+                            <i class="fas fa-microphone"></i>
+                            <span>语音上报</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="road-type-section">
+                    <div class="citizen-upload-title">🛣️ 选择道路类型（可选）</div>
+                    <div class="road-type-grid">
+                        <div class="road-type-btn" onclick="selectCitizenRoadType(this, 'municipal')">市政道路</div>
+                        <div class="road-type-btn" onclick="selectCitizenRoadType(this, 'highway')">高速公路</div>
+                        <div class="road-type-btn" onclick="selectCitizenRoadType(this, 'provincial')">省道</div>
+                        <div class="road-type-btn" onclick="selectCitizenRoadType(this, 'county')">县道</div>
+                        <div class="road-type-btn" onclick="selectCitizenRoadType(this, 'village')">乡村道路</div>
+                        <div class="road-type-btn" onclick="selectCitizenRoadType(this, 'bridge')">桥梁</div>
+                        <div class="road-type-btn" onclick="selectCitizenRoadType(this, 'internal')">内部道路</div>
+                        <div class="road-type-btn" onclick="selectCitizenRoadType(this, 'fitness')">健身步道</div>
+                        <div class="road-type-btn" onclick="selectCitizenRoadType(this, 'park')">园区道路</div>
+                        <div class="road-type-btn" onclick="selectCitizenRoadType(this, 'other')">其他</div>
+                    </div>
+                </div>
+                
+                <div class="citizen-records-section">
+                    <div class="citizen-upload-title">📋 我的上报记录</div>
+                    <div id="citizenRecordsList">
+                        <div class="empty-state"><i class="fas fa-inbox"></i><p>暂无上报记录</p></div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 市民底部导航 -->
+            <div class="citizen-bottom-nav">
+                <div class="citizen-nav-item active" onclick="switchCitizenTab('home')">
+                    <i class="fas fa-home"></i><span>首页</span>
+                </div>
+                <div class="citizen-nav-item" onclick="switchCitizenTab('records')">
+                    <i class="fas fa-clipboard-list"></i><span>记录</span>
+                </div>
+                <div class="citizen-nav-item center-btn" onclick="openCitizenCamera()">
+                    <i class="fas fa-camera"></i><span>上报</span>
+                </div>
+                <div class="citizen-nav-item" onclick="switchCitizenTab('stats')">
+                    <i class="fas fa-chart-pie"></i><span>统计</span>
+                </div>
+                <div class="citizen-nav-item" onclick="exitCitizenMode()">
+                    <i class="fas fa-sign-out-alt"></i><span>退出</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主页面 -->
+        <div class="main-page" id="mainPage">
+            <!-- 首页 -->
+            <div class="page-content active" id="homePage">
+                <div class="header">
+                    <div class="header-top">
+                        <h1><i class="fas fa-road"></i>道路巡检</h1>
+                        <div class="header-actions">
+                            <i class="fas fa-bell" onclick="showToast('暂无新通知', 'info')"></i>
+                            <i class="fas fa-cog" onclick="showSettings()"></i>
+                        </div>
+                    </div>
+                    <div class="road-info" onclick="showRoadSelect()">
+                        <div class="road-name"><i class="fas fa-map-marker-alt"></i><span id="currentRoadName">请选择巡检道路</span></div>
+                        <div class="road-meta">
+                            <span><i class="fas fa-route"></i><span id="currentRoadLength">-- km</span></span>
+                            <span><i class="fas fa-layer-group"></i><span id="currentRoadType">--</span></span>
+                            <span><i class="fas fa-calendar"></i><span id="currentRoadDate">--</span></span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 首页地图区域 - 暗色背景 -->
+                <div class="home-map-section">
+                    <div id="homeMap"></div>
+                    <div class="home-map-overlay" id="homeMapOverlay">
+                        <div class="home-map-hint"><i class="fas fa-map-marked-alt"></i>实时位置地图</div>
+                        <div class="home-location-badge" id="homeLocationBadge"><i class="fas fa-location-arrow"></i>定位中...</div>
+                    </div>
+                </div>
+                
+                <div class="camera-section">
+                    <button class="camera-btn-main" onclick="openCamera()">
+                        <i class="fas fa-camera"></i>拍照巡检
+                    </button>
+                </div>
+                
+                <div class="stats-section">
+                    <div class="stat-card">
+                        <div class="stat-icon blue"><i class="fas fa-clipboard-list"></i></div>
+                        <div class="stat-number" id="totalRecords">0</div>
+                        <div class="stat-label">巡检记录</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon orange"><i class="fas fa-exclamation-triangle"></i></div>
+                        <div class="stat-number" id="totalIssues">0</div>
+                        <div class="stat-label">发现问题</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon red"><i class="fas fa-clock"></i></div>
+                        <div class="stat-number" id="pendingCount">0</div>
+                        <div class="stat-label">待处理</div>
+                    </div>
+                </div>
+                
+                <div class="recent-section">
+                    <div class="section-title"><i class="fas fa-history"></i>最近巡检记录</div>
+                    <div class="record-list" id="recentRecords">
+                        <div class="empty-state"><i class="fas fa-inbox"></i><p>暂无巡检记录</p></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 统计页面 -->
+            <div class="page-content" id="statsPage">
+                <div class="header">
+                    <div class="header-top"><h1><i class="fas fa-chart-bar"></i>数据统计</h1></div>
+                </div>
+                <div class="stats-grid">
+                    <div class="stats-card-large">
+                        <div class="stats-card-header">
+                            <div class="stats-card-icon blue"><i class="fas fa-road"></i></div>
+                            <div><div class="stats-card-title">本月巡检里程</div><div class="stats-card-value" id="monthMileage">0 km</div></div>
+                        </div>
+                        <div class="chart-placeholder"><i class="fas fa-chart-line" style="font-size:48px;opacity:0.3;"></i></div>
+                    </div>
+                    <div class="stats-card-large">
+                        <div class="stats-card-header">
+                            <div class="stats-card-icon orange"><i class="fas fa-bug"></i></div>
+                            <div><div class="stats-card-title">病害发现数量</div><div class="stats-card-value" id="monthIssues">0</div></div>
+                        </div>
+                        <div class="chart-placeholder"><i class="fas fa-chart-bar" style="font-size:48px;opacity:0.3;"></i></div>
+                    </div>
+                </div>
+                <div class="stats-card-large" style="margin-bottom:20px;">
+                    <div class="stats-card-header">
+                        <div class="stats-card-icon red"><i class="fas fa-exclamation-circle"></i></div>
+                        <div><div class="stats-card-title">病害类型分布</div></div>
+                    </div>
+                    <div class="chart-placeholder" style="height:200px;"><i class="fas fa-chart-pie" style="font-size:48px;opacity:0.3;"></i></div>
+                </div>
+            </div>
+
+            <!-- 我的页面 -->
+            <div class="page-content" id="profilePage">
+                <div class="header">
+                    <div class="header-top"><h1><i class="fas fa-user"></i>个人中心</h1></div>
+                </div>
+                <div class="profile-header">
+                    <div class="profile-info">
+                        <div class="profile-avatar"><i class="fas fa-user"></i></div>
+                        <div>
+                            <div class="profile-name" id="profileName">管理员</div>
+                            <div class="profile-role" id="profileRole">系统管理员</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="menu-list">
+                    <div class="menu-item" onclick="editProfile()">
+                        <div class="menu-item-left"><div class="menu-item-icon blue"><i class="fas fa-id-card"></i></div><div class="menu-item-text">编辑资料</div></div>
+                        <div class="menu-item-right"><span id="profileDept">养护部门</span><i class="fas fa-chevron-right"></i></div>
+                    </div>
+                    <div class="menu-item" onclick="showMyRecords()">
+                        <div class="menu-item-left"><div class="menu-item-icon green"><i class="fas fa-clipboard-list"></i></div><div class="menu-item-text">我的记录</div></div>
+                        <div class="menu-item-right"><span id="myRecordCount">0条</span><i class="fas fa-chevron-right"></i></div>
+                    </div>
+                    <div class="menu-item" onclick="showFeedback()">
+                        <div class="menu-item-left"><div class="menu-item-icon orange"><i class="fas fa-comment-dots"></i></div><div class="menu-item-text">意见反馈</div></div>
+                        <div class="menu-item-right"><i class="fas fa-chevron-right"></i></div>
+                    </div>
+                    <div class="menu-item" onclick="showAdminPanel()">
+                        <div class="menu-item-left"><div class="menu-item-icon purple"><i class="fas fa-cog"></i></div><div class="menu-item-text">管理后台</div></div>
+                        <div class="menu-item-right"><i class="fas fa-chevron-right"></i></div>
+                    </div>
+                    <div class="menu-item" onclick="logout()">
+                        <div class="menu-item-left"><div class="menu-item-icon red"><i class="fas fa-sign-out-alt"></i></div><div class="menu-item-text">退出登录</div></div>
+                        <div class="menu-item-right"><i class="fas fa-chevron-right"></i></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部导航 -->
+            <div class="bottom-nav">
+                <div class="nav-item active" onclick="switchTab('home')">
+                    <i class="fas fa-home"></i><span>首页</span>
+                </div>
+                <div class="nav-item" onclick="switchTab('stats')">
+                    <i class="fas fa-chart-pie"></i><span>统计</span>
+                </div>
+                <div class="nav-item center-btn" onclick="openCamera()">
+                    <i class="fas fa-camera"></i><span>拍照</span>
+                </div>
+                <div class="nav-item" onclick="switchTab('records')">
+                    <i class="fas fa-clipboard-list"></i><span>记录</span>
+                </div>
+                <div class="nav-item" onclick="switchTab('profile')">
+                    <i class="fas fa-user"></i><span>我的</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 道路选择模态框 -->
+        <div class="modal" id="roadModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="modal-title"><i class="fas fa-map-marked-alt"></i>选择巡检道路</div>
+                    <button class="modal-close" onclick="closeModal('roadModal')"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="modal-body">
+                    <div class="search-box">
+                        <input type="text" id="roadSearchInput" placeholder="输入省市+道路名称，如：上海市浦东新区丁香路">
+                        <button class="search-btn" onclick="searchRoad()">搜索</button>
+                    </div>
+                    <!-- 搜索结果地图 -->
+                    <div class="search-result-map" id="searchResultMapContainer" style="display:none;">
+                        <div id="searchResultMap"></div>
+                    </div>
+                    <!-- 搜索结果列表 -->
+                    <div id="searchResults"></div>
+                    <!-- 默认道路列表 -->
+                    <div class="road-list" id="defaultRoadList">
+                        <div class="road-item" onclick="selectRoad('G104京福线', 50.2, '沥青混凝土路面', '2024-01-15')">
+                            <div class="road-item-left">
+                                <div class="road-item-icon"><i class="fas fa-road"></i></div>
+                                <div class="road-item-info"><h4>G104京福线</h4><p>国道 · 50.2km · 沥青路面</p></div>
+                            </div>
+                            <div class="road-item-check" id="check-G104"><i class="fas fa-check"></i></div>
+                        </div>
+                        <div class="road-item" onclick="selectRoad('S201省道', 35.8, '水泥混凝土路面', '2024-02-20')">
+                            <div class="road-item-left">
+                                <div class="road-item-icon"><i class="fas fa-road"></i></div>
+                                <div class="road-item-info"><h4>S201省道</h4><p>省道 · 35.8km · 水泥路面</p></div>
+                            </div>
+                            <div class="road-item-check" id="check-S201"><i class="fas fa-check"></i></div>
+                        </div>
+                        <div class="road-item" onclick="selectRoad('X001县道', 18.5, '沥青混凝土路面', '2024-03-10')">
+                            <div class="road-item-left">
+                                <div class="road-item-icon"><i class="fas fa-road"></i></div>
+                                <div class="road-item-info"><h4>X001县道</h4><p>县道 · 18.5km · 沥青路面</p></div>
+                            </div>
+                            <div class="road-item-check" id="check-X001"><i class="fas fa-check"></i></div>
+                        </div>
+                        <div class="road-item" onclick="selectRoad('Y101乡道', 12.3, '碎石路面', '2024-01-28')">
+                            <div class="road-item-left">
+                                <div class="road-item-icon"><i class="fas fa-road"></i></div>
+                                <div class="road-item-info"><h4>Y101乡道</h4><p>乡道 · 12.3km · 碎石路面</p></div>
+                            </div>
+                            <div class="road-item-check" id="check-Y101"><i class="fas fa-check"></i></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 拍照模态框 -->
+        <div class="modal" id="cameraModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="modal-title"><i class="fas fa-camera"></i>拍照巡检</div>
+                    <button class="modal-close" onclick="closeModal('cameraModal')"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="modal-body">
+                    <div class="camera-preview" id="cameraPreview">
+                        <div class="camera-placeholder" id="cameraPlaceholder">
+                            <i class="fas fa-camera"></i>
+                            <p>点击拍照按钮开始</p>
+                        </div>
+                        <video id="cameraVideo" autoplay playsinline style="display:none;"></video>
+                        <canvas id="cameraCanvas" style="display:none;"></canvas>
+                        <img id="capturedImage" style="display:none;">
+                    </div>
+                    <div class="camera-controls" id="cameraControls">
+                        <button class="camera-btn secondary" onclick="closeModal('cameraModal')"><i class="fas fa-times"></i>取消</button>
+                        <button class="camera-btn primary" id="captureBtn" onclick="capturePhoto()"><i class="fas fa-camera"></i>拍照</button>
+                        <button class="camera-btn primary" id="retakeBtn" onclick="retakePhoto()" style="display:none;"><i class="fas fa-redo"></i>重拍</button>
+                        <button class="camera-btn primary" id="analyzeBtn" onclick="analyzePhoto()" style="display:none;"><i class="fas fa-brain"></i>AI分析</button>
+                    </div>
+                    <div class="ai-result" id="aiResult" style="display:none;">
+                        <div class="ai-result-header"><i class="fas fa-robot"></i><div class="ai-result-title">AI智能分析结果</div></div>
+                        <div class="ai-result-content">
+                            <div class="ai-result-item"><span class="ai-result-label">病害类型</span><span class="ai-result-value" id="aiDiseaseType">--</span></div>
+                            <div class="ai-result-item"><span class="ai-result-label">严重程度</span><span class="ai-result-value" id="aiSeverity">--</span></div>
+                            <div class="ai-result-item"><span class="ai-result-label">病害面积</span><span class="ai-result-value" id="aiArea">--</span></div>
+                            <div class="ai-result-item"><span class="ai-result-label">建议措施</span><span class="ai-result-value" id="aiSuggestion">--</span></div>
+                        </div>
+                    </div>
+                    <div id="diseaseTypeSection" style="display:none;margin-top:20px;">
+                        <div class="section-title"><i class="fas fa-list-check"></i>病害类型（可多选）</div>
+                        <div class="disease-types">
+                            <div class="disease-type-item" onclick="toggleDiseaseType(this, '裂缝')">
+                                <div class="disease-type-checkbox"><i class="fas fa-check"></i></div>
+                                <div class="disease-type-label">裂缝</div>
+                            </div>
+                            <div class="disease-type-item" onclick="toggleDiseaseType(this, '坑槽')">
+                                <div class="disease-type-checkbox"><i class="fas fa-check"></i></div>
+                                <div class="disease-type-label">坑槽</div>
+                            </div>
+                            <div class="disease-type-item" onclick="toggleDiseaseType(this, '沉陷')">
+                                <div class="disease-type-checkbox"><i class="fas fa-check"></i></div>
+                                <div class="disease-type-label">沉陷</div>
+                            </div>
+                            <div class="disease-type-item" onclick="toggleDiseaseType(this, '车辙')">
+                                <div class="disease-type-checkbox"><i class="fas fa-check"></i></div>
+                                <div class="disease-type-label">车辙</div>
+                            </div>
+                            <div class="disease-type-item" onclick="toggleDiseaseType(this, '标线磨损')">
+                                <div class="disease-type-checkbox"><i class="fas fa-check"></i></div>
+                                <div class="disease-type-label">标线磨损</div>
+                            </div>
+                            <div class="disease-type-item" onclick="toggleDiseaseType(this, '其他')">
+                                <div class="disease-type-checkbox"><i class="fas fa-check"></i></div>
+                                <div class="disease-type-label">其他</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="roadDetailSection" style="display:none;margin-top:20px;">
+                        <div class="road-detail-section">
+                            <div class="road-detail-title"><i class="fas fa-info-circle"></i>道路详细信息</div>
+                            <div class="road-detail-grid">
+                                <div class="road-detail-item"><div class="road-detail-label">道路名称</div><div class="road-detail-value" id="detailRoadName">--</div></div>
+                                <div class="road-detail-item"><div class="road-detail-label">道路等级</div><div class="road-detail-value" id="detailRoadLevel">--</div></div>
+                                <div class="road-detail-item"><div class="road-detail-label">路面类型</div><div class="road-detail-value" id="detailRoadType">--</div></div>
+                                <div class="road-detail-item"><div class="road-detail-label">养护单位</div><div class="road-detail-value" id="detailMaintainer">--</div></div>
+                            </div>
+                        </div>
+                        <div class="section-title"><i class="fas fa-comment"></i>补充说明</div>
+                        <textarea class="form-textarea" id="diseaseDescription" placeholder="请描述病害的具体情况..."></textarea>
+                        <div class="voice-input-btn" id="voiceBtn" onclick="toggleVoiceInput()">
+                            <i class="fas fa-microphone"></i><span id="voiceText">点击语音输入</span>
+                        </div>
+                        <button class="submit-btn" onclick="submitInspection()"><i class="fas fa-paper-plane"></i>提交巡检记录</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 记录详情模态框 -->
+        <div class="modal" id="recordDetailModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="modal-title"><i class="fas fa-file-alt"></i>记录详情</div>
+                    <button class="modal-close" onclick="closeModal('recordDetailModal')"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="modal-body" id="recordDetailContent">
+                    <!-- 动态内容 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 编辑资料模态框 -->
+        <div class="modal" id="editProfileModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="modal-title"><i class="fas fa-user-edit"></i>编辑资料</div>
+                    <button class="modal-close" onclick="closeModal('editProfileModal')"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="modal-body">
+                    <div class="edit-form">
+                        <div class="form-group">
+                            <label>姓名</label>
+                            <input type="text" id="editName" placeholder="请输入姓名">
+                        </div>
+                        <div class="form-group">
+                            <label>部门</label>
+                            <input type="text" id="editDept" placeholder="请输入部门">
+                        </div>
+                        <div class="form-group">
+                            <label>职位</label>
+                            <input type="text" id="editPosition" placeholder="请输入职位">
+                        </div>
+                        <div class="form-group">
+                            <label>联系电话</label>
+                            <input type="tel" id="editPhone" placeholder="请输入联系电话">
+                        </div>
+                        <button class="submit-btn" onclick="saveProfile()"><i class="fas fa-save"></i>保存修改</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 意见反馈模态框 -->
+        <div class="modal" id="feedbackModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="modal-title"><i class="fas fa-comment-dots"></i>意见反馈</div>
+                    <button class="modal-close" onclick="closeModal('feedbackModal')"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="modal-body">
+                    <div class="section-title"><i class="fas fa-pen"></i>请输入您的意见或建议</div>
+                    <textarea class="form-textarea" id="feedbackText" placeholder="请详细描述您遇到的问题或建议..."></textarea>
+                    <div class="voice-input-btn" id="feedbackVoiceBtn" onclick="toggleFeedbackVoice()">
+                        <i class="fas fa-microphone"></i><span id="feedbackVoiceText">点击语音输入</span>
+                    </div>
+                    <button class="submit-btn" onclick="submitFeedback()"><i class="fas fa-paper-plane"></i>提交反馈</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 管理后台模态框 -->
+        <div class="modal" id="adminModal">
+            <div class="modal-content" style="max-height:95vh;">
+                <div class="modal-header">
+                    <div class="modal-title"><i class="fas fa-cog"></i>管理后台</div>
+                    <button class="modal-close" onclick="closeModal('adminModal')"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="modal-body">
+                    <div class="admin-stats">
+                        <div class="admin-stat-card"><div class="admin-stat-value" id="adminTotalUsers">1</div><div class="admin-stat-label">总用户数</div></div>
+                        <div class="admin-stat-card"><div class="admin-stat-value" id="adminOnlineUsers">1</div><div class="admin-stat-label">在线用户</div></div>
+                        <div class="admin-stat-card"><div class="admin-stat-value" id="adminTotalRecords">0</div><div class="admin-stat-label">巡检记录</div></div>
+                        <div class="admin-stat-card"><div class="admin-stat-value" id="adminTotalIssues">0</div><div class="admin-stat-label">病害总数</div></div>
+                    </div>
+                    <div class="section-title"><i class="fas fa-users"></i>用户管理</div>
+                    <div class="user-list" id="userList">
+                        <!-- 动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 全屏地图页面 -->
+        <div class="map-page" id="mapPage">
+            <div class="map-header">
+                <button class="map-back" onclick="closeFullMap()"><i class="fas fa-arrow-left"></i></button>
+                <div class="map-title" id="mapTitle">地图定位</div>
+            </div>
+            <div class="map-container">
+                <div id="fullMap"></div>
+                <div class="map-controls">
+                    <button class="map-control-btn" onclick="locatePosition()" title="定位"><i class="fas fa-crosshairs"></i></button>
+                    <button class="map-control-btn" onclick="zoomIn()" title="放大"><i class="fas fa-plus"></i></button>
+                    <button class="map-control-btn" onclick="zoomOut()" title="缩小"><i class="fas fa-minus"></i></button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 市民拍照模态框 -->
+        <div class="modal" id="citizenCameraModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="modal-title"><i class="fas fa-camera"></i>市民拍照上报</div>
+                    <button class="modal-close" onclick="closeModal('citizenCameraModal')"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="modal-body">
+                    <div class="camera-preview" id="citizenCameraPreview">
+                        <div class="camera-placeholder" id="citizenCameraPlaceholder">
+                            <i class="fas fa-camera"></i>
+                            <p>点击拍照按钮开始</p>
+                        </div>
+                        <video id="citizenCameraVideo" autoplay playsinline style="display:none;"></video>
+                        <canvas id="citizenCameraCanvas" style="display:none;"></canvas>
+                        <img id="citizenCapturedImage" style="display:none;">
+                    </div>
+                    <div class="camera-controls" id="citizenCameraControls">
+                        <button class="camera-btn secondary" onclick="closeModal('citizenCameraModal')"><i class="fas fa-times"></i>取消</button>
+                        <button class="camera-btn primary" id="citizenCaptureBtn" onclick="captureCitizenPhoto()"><i class="fas fa-camera"></i>拍照</button>
+                        <button class="camera-btn primary" id="citizenRetakeBtn" onclick="retakeCitizenPhoto()" style="display:none;"><i class="fas fa-redo"></i>重拍</button>
+                        <button class="camera-btn primary" id="citizenNextBtn" onclick="showCitizenUploadForm()" style="display:none;"><i class="fas fa-arrow-right"></i>下一步</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 市民上报表单模态框 -->
+        <div class="modal" id="citizenUploadFormModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="modal-title"><i class="fas fa-edit"></i>填写上报信息</div>
+                    <button class="modal-close" onclick="closeModal('citizenUploadFormModal')"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="modal-body">
+                    <div id="citizenPreviewImage" style="margin-bottom:15px;"></div>
+                    
+                    <div class="form-group">
+                        <label>🛣️ 道路类型 *</label>
+                        <select id="citizenRoadType" style="width:100%;padding:14px;border:2px solid #e2e8f0;border-radius:12px;font-size:15px;">
+                            <option value="">请选择道路类型</option>
+                            <option value="municipal">市政道路</option>
+                            <option value="highway">高速公路</option>
+                            <option value="provincial">省道</option>
+                            <option value="county">县道</option>
+                            <option value="village">乡村道路</option>
+                            <option value="bridge">桥梁</option>
+                            <option value="internal">内部道路</option>
+                            <option value="fitness">健身步道</option>
+                            <option value="park">园区道路</option>
+                            <option value="other">其他</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>📍 道路名称 *</label>
+                        <input type="text" id="citizenRoadName" placeholder="请输入道路名称，如：中山路、G2京沪高速">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>🗺️ 具体位置</label>
+                        <input type="text" id="citizenLocation" placeholder="已自动获取定位，可手动修改">
+                        <small style="color:var(--gray);font-size:12px;"><i class="fas fa-info-circle"></i> 系统已自动获取您的位置</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>📝 病害描述（可选）</label>
+                        <textarea class="form-textarea" id="citizenDescription" placeholder="请描述病害情况，如：路面有大坑、裂缝等"></textarea>
+                    </div>
+                    
+                    <div class="voice-input-btn" id="citizenVoiceBtn" onclick="toggleCitizenVoiceInput()">
+                        <i class="fas fa-microphone"></i><span id="citizenVoiceText">点击语音描述</span>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>📱 联系方式（可选，便于反馈处理结果）</label>
+                        <input type="text" id="citizenContact" placeholder="手机号或微信号">
+                    </div>
+                    
+                    <div style="margin:15px 0;">
+                        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                            <input type="checkbox" id="citizenConfirm" style="width:18px;height:18px;">
+                            <span style="font-size:13px;">我已确认上报信息真实有效</span>
+                        </label>
+                    </div>
+                    
+                    <button class="submit-btn" onclick="submitCitizenReport()"><i class="fas fa-paper-plane"></i>提交上报</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 市民上报成功模态框 -->
+        <div class="modal" id="citizenSuccessModal">
+            <div class="modal-content">
+                <div class="citizen-success-modal">
+                    <div class="citizen-success-icon"><i class="fas fa-check"></i></div>
+                    <div class="citizen-success-title">提交成功！</div>
+                    <div class="citizen-success-code">上报编号：<span id="citizenReportNo">CIT-2024-00000-001</span></div>
+                    <p style="color:var(--gray);font-size:13px;margin-bottom:20px;">⏱️ 预计24小时内完成审核</p>
+                    
+                    <div class="citizen-progress-steps">
+                        <div class="citizen-step">
+                            <div class="citizen-step-dot completed"><i class="fas fa-check"></i></div>
+                            <div class="citizen-step-label">提交</div>
+                        </div>
+                        <div class="citizen-step">
+                            <div class="citizen-step-dot active">2</div>
+                            <div class="citizen-step-label">AI分析</div>
+                        </div>
+                        <div class="citizen-step">
+                            <div class="citizen-step-dot">3</div>
+                            <div class="citizen-step-label">人工复核</div>
+                        </div>
+                        <div class="citizen-step">
+                            <div class="citizen-step-dot">4</div>
+                            <div class="citizen-step-label">派单处理</div>
+                        </div>
+                        <div class="citizen-step">
+                            <div class="citizen-step-dot">5</div>
+                            <div class="citizen-step-label">完成</div>
+                        </div>
+                    </div>
+                    
+                    <button class="submit-btn" onclick="closeModal('citizenSuccessModal');switchCitizenTab('records')" style="margin-bottom:10px;">查看我的上报记录</button>
+                    <button class="camera-btn secondary" onclick="closeModal('citizenSuccessModal');" style="width:100%;">继续上报</button>
+                    
+                    <div class="citizen-share-section">
+                        <div class="citizen-share-title">💬 分享给朋友，一起守护道路安全</div>
+                        <div class="citizen-share-btns">
+                            <div class="citizen-share-btn wechat" onclick="shareToWechat()"><i class="fab fa-weixin"></i></div>
+                            <div class="citizen-share-btn moments" onclick="shareToMoments()"><i class="fas fa-camera"></i></div>
+                            <div class="citizen-share-btn weibo" onclick="shareToWeibo()"><i class="fab fa-weibo"></i></div>
+                            <div class="citizen-share-btn link" onclick="copyShareLink()"><i class="fas fa-link"></i></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 随车行驶监督页面 -->
+        <div class="drive-monitor-page" id="driveMonitorPage">
+            <!-- 随车行驶首页 -->
+            <div class="page-content active" id="driveMonitorHomePage">
+                <div class="drive-monitor-header">
+                    <div class="drive-monitor-header-top">
+                        <h1><i class="fas fa-car"></i>随车行驶监督</h1>
+                        <div class="header-actions">
+                            <i class="fas fa-question-circle" onclick="showDriveMonitorHelp()"></i>
+                            <i class="fas fa-history" onclick="showDriveHistory()"></i>
+                        </div>
+                    </div>
+                    <div class="drive-status-card">
+                        <div class="drive-status-row">
+                            <span class="drive-status-label">🚗 监测状态</span>
+                            <span class="drive-status-value inactive" id="driveMonitorStatus">未开始</span>
+                        </div>
+                        <div class="drive-status-row">
+                            <span class="drive-status-label">⏱️ 监测时长</span>
+                            <span class="drive-status-value" id="driveMonitorDuration">00:00:00</span>
+                        </div>
+                        <div class="drive-status-row">
+                            <span class="drive-status-label">📍 行驶距离</span>
+                            <span class="drive-status-value" id="driveMonitorDistance">0.0 km</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="drive-monitor-hint">
+                    <i class="fas fa-info-circle"></i>
+                    <p>将手机固定在车内，打开监测功能，系统将自动检测道路状况。请确保手机摄像头、麦克风和定位权限已开启。</p>
+                </div>
+                
+                <div class="drive-sensor-grid">
+                    <div class="drive-sensor-card" id="sensorBump">
+                        <div class="drive-sensor-icon"><i class="fas fa-wave-square"></i></div>
+                        <div class="drive-sensor-name">路面颠簸</div>
+                        <div class="drive-sensor-value" id="bumpValue">正常</div>
+                        <div class="drive-sensor-desc">检测坑洞、不平整</div>
+                    </div>
+                    <div class="drive-sensor-card" id="sensorNoise">
+                        <div class="drive-sensor-icon"><i class="fas fa-volume-up"></i></div>
+                        <div class="drive-sensor-name">道路噪音</div>
+                        <div class="drive-sensor-value" id="noiseValue">45 dB</div>
+                        <div class="drive-sensor-desc">检测路面噪音水平</div>
+                    </div>
+                    <div class="drive-sensor-card" id="sensorWater">
+                        <div class="drive-sensor-icon"><i class="fas fa-tint"></i></div>
+                        <div class="drive-sensor-name">积水检测</div>
+                        <div class="drive-sensor-value" id="waterValue">无积水</div>
+                        <div class="drive-sensor-desc">检测道路积水情况</div>
+                    </div>
+                    <div class="drive-sensor-card" id="sensorMarking">
+                        <div class="drive-sensor-icon"><i class="fas fa-road"></i></div>
+                        <div class="drive-sensor-name">标线清晰度</div>
+                        <div class="drive-sensor-value" id="markingValue">清晰</div>
+                        <div class="drive-sensor-desc">检测交通标线状态</div>
+                    </div>
+                    <div class="drive-sensor-card" id="sensorDebris">
+                        <div class="drive-sensor-icon"><i class="fas fa-trash"></i></div>
+                        <div class="drive-sensor-name">杂物检测</div>
+                        <div class="drive-sensor-value" id="debrisValue">无杂物</div>
+                        <div class="drive-sensor-desc">检测垃圾、油污等</div>
+                    </div>
+                    <div class="drive-sensor-card" id="sensorLight">
+                        <div class="drive-sensor-icon"><i class="fas fa-lightbulb"></i></div>
+                        <div class="drive-sensor-name">照明情况</div>
+                        <div class="drive-sensor-value" id="lightValue">良好</div>
+                        <div class="drive-sensor-desc">检测道路照明</div>
+                    </div>
+                </div>
+                
+                <div class="drive-control-section">
+                    <button class="drive-control-btn start" id="driveStartBtn" onclick="startDriveMonitor()">
+                        <i class="fas fa-play"></i>开始监测
+                    </button>
+                    <button class="drive-control-btn stop" id="driveStopBtn" onclick="stopDriveMonitor()" style="display:none;">
+                        <i class="fas fa-stop"></i>结束监测
+                    </button>
+                </div>
+                
+                <div class="drive-report-section" id="driveReportSection" style="display:none;">
+                    <div class="drive-report-card">
+                        <div class="drive-report-title"><i class="fas fa-chart-bar"></i>道路评估报告</div>
+                        <div class="drive-score-circle" id="driveScoreCircle" style="--score-deg: 0deg;">
+                            <div class="drive-score-value" id="driveScoreValue">--</div>
+                        </div>
+                        <div class="drive-score-label" id="driveScoreLabel">综合评分</div>
+                        
+                        <div class="drive-report-item">
+                            <div class="drive-report-label"><i class="fas fa-wave-square"></i>路面平整度</div>
+                            <div class="drive-report-value" id="reportBump">--</div>
+                        </div>
+                        <div class="drive-report-item">
+                            <div class="drive-report-label"><i class="fas fa-volume-up"></i>噪音水平</div>
+                            <div class="drive-report-value" id="reportNoise">--</div>
+                        </div>
+                        <div class="drive-report-item">
+                            <div class="drive-report-label"><i class="fas fa-tint"></i>排水状况</div>
+                            <div class="drive-report-value" id="reportWater">--</div>
+                        </div>
+                        <div class="drive-report-item">
+                            <div class="drive-report-label"><i class="fas fa-road"></i>标线状况</div>
+                            <div class="drive-report-value" id="reportMarking">--</div>
+                        </div>
+                        <div class="drive-report-item">
+                            <div class="drive-report-label"><i class="fas fa-trash"></i>清洁程度</div>
+                            <div class="drive-report-value" id="reportDebris">--</div>
+                        </div>
+                        <div class="drive-report-item">
+                            <div class="drive-report-label"><i class="fas fa-lightbulb"></i>照明状况</div>
+                            <div class="drive-report-value" id="reportLight">--</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="drive-timeline" id="driveTimeline" style="display:none;">
+                    <div class="citizen-upload-title">📍 监测事件记录</div>
+                    <div id="driveTimelineList"></div>
+                </div>
+            </div>
+            
+            <!-- 随车行驶底部导航 -->
+            <div class="citizen-bottom-nav">
+                <div class="citizen-nav-item active" onclick="switchDriveTab('home')">
+                    <i class="fas fa-home"></i><span>监测</span>
+                </div>
+                <div class="citizen-nav-item" onclick="switchDriveTab('reports')">
+                    <i class="fas fa-chart-bar"></i><span>报告</span>
+                </div>
+                <div class="citizen-nav-item center-btn" onclick="toggleDriveMonitor()">
+                    <i class="fas fa-power-off"></i><span>开关</span>
+                </div>
+                <div class="citizen-nav-item" onclick="switchDriveTab('history')">
+                    <i class="fas fa-history"></i><span>历史</span>
+                </div>
+                <div class="citizen-nav-item" onclick="exitDriveMonitorMode()">
+                    <i class="fas fa-sign-out-alt"></i><span>退出</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 权限申请模态框 -->
+        <div class="modal" id="drivePermissionModal">
+            <div class="modal-content">
+                <div class="drive-permission-modal">
+                    <div class="drive-permission-icon"><i class="fas fa-car"></i></div>
+                    <div class="drive-permission-title">随车行驶监督</div>
+                    <div class="drive-permission-desc">为了准确检测道路状况，我们需要以下权限：</div>
+                    <div class="drive-permission-list">
+                        <div class="drive-permission-item"><i class="fas fa-check-circle"></i> 摄像头 - 检测路面状况、标线、积水</div>
+                        <div class="drive-permission-item"><i class="fas fa-check-circle"></i> 麦克风 - 检测道路噪音水平</div>
+                        <div class="drive-permission-item"><i class="fas fa-check-circle"></i> 加速度计 - 检测路面颠簸、坑洞</div>
+                        <div class="drive-permission-item"><i class="fas fa-check-circle"></i> GPS定位 - 记录行驶轨迹</div>
+                    </div>
+                    <button class="submit-btn" onclick="requestDrivePermissions()">
+                        <i class="fas fa-check"></i>授权并开始
+                    </button>
+                    <button class="camera-btn secondary" onclick="closeModal('drivePermissionModal')" style="width:100%;margin-top:10px;">
+                        取消
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 提示消息 -->
+        <div class="toast" id="toast"></div>
+    </div>
+
+    <script>
+        // ==================== 全局变量 ====================
+        let currentUser = null;
+        let currentRoad = null;
+        let inspectionRecords = JSON.parse(localStorage.getItem('inspectionRecords') || '[]');
+        let userDatabase = JSON.parse(localStorage.getItem('userDatabase') || '[{"id":1,"name":"管理员","account":"admin","password":"admin123","role":"系统管理员","dept":"养护部门","position":"主管","phone":"13800138000","status":"online","lastLocation":null,"lastActive":null}]');
+        let selectedDiseaseTypes = [];
+        let currentStream = null;
+        let capturedImageData = null;
+        let aiAnalysisResult = null;
+        let recognition = null;
+        let isRecording = false;
+        let homeMap = null;
+        let fullMap = null;
+        let searchResultMap = null;
+        let currentPosition = null;
+        let currentMarker = null;
+        let searchMarker = null;
+        let placeSearch = null;
+        let geocoder = null;
+        let geolocation = null;
+        
+        // 市民监督相关变量
+        let citizenCode = null;
+        let citizenReports = JSON.parse(localStorage.getItem('citizenReports') || '[]');
+        let citizenSelectedRoadType = null;
+        let citizenCapturedImage = null;
+        let citizenCurrentStream = null;
+        let isCitizenMode = false;
+        
+        // AI检测相关变量
+        const AI_API_BASE_URL = 'https://rosamaria-circuitous-imperfectly.ngrok-free.dev'; // API服务地址（ngrok外网地址）
+        const USE_AI_DETECTION = true; // 是否启用AI检测
+        
+        // 病害类型映射
+        const DISEASE_TYPES = {
+            'crack': { name: '裂缝', severity: 'high', color: '#ef4444' },
+            'pothole': { name: '坑洞', severity: 'high', color: '#ef4444' },
+            'rutting': { name: '车辙', severity: 'medium', color: '#f59e0b' },
+            'alligator_crack': { name: '龟裂', severity: 'medium', color: '#f59e0b' },
+            'patch': { name: '修补', severity: 'low', color: '#10b981' },
+            'marking_fade': { name: '标线模糊', severity: 'low', color: '#3b82f6' },
+            'water_ponding': { name: '积水', severity: 'medium', color: '#06b6d4' },
+            'debris': { name: '杂物', severity: 'low', color: '#8b5cf6' }
+        };
+
+        // ==================== 初始化 ====================
+        document.addEventListener('DOMContentLoaded', function() {
+            initSpeechRecognition();
+            updateStats();
+            renderRecentRecords();
+            initMaps();
+            startLocationTracking();
+        });
+
+        // ==================== 地图初始化 ====================
+        // ==================== 地图配置 ====================
+        // 天地图 API Key
+        const TIAN_DI_TU_KEY = '598e7ccd352bd6567e3fc8d6aeb8c069';
+        // 高德地图 API Key
+        const GAODE_KEY = '7e81719b51a41b184c568f6a03fc6c30';
+        // 当前地图类型: 'gaode' 或 'tianditu'
+        let currentMapType = 'gaode';
+        
+        // 天地图图层配置
+        const TDT_LAYERS = {
+            vec: 'http://t0.tianditu.gov.cn/vec_w/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=vec&STYLE=default&TILEMATRIXSET=w&FORMAT=tiles&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&tk=' + TIAN_DI_TU_KEY,
+            cva: 'http://t0.tianditu.gov.cn/cva_w/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=cva&STYLE=default&TILEMATRIXSET=w&FORMAT=tiles&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&tk=' + TIAN_DI_TU_KEY,
+            img: 'http://t0.tianditu.gov.cn/img_w/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=img&STYLE=default&TILEMATRIXSET=w&FORMAT=tiles&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&tk=' + TIAN_DI_TU_KEY,
+            cia: 'http://t0.tianditu.gov.cn/cia_w/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=cia&STYLE=default&TILEMATRIXSET=w&FORMAT=tiles&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&tk=' + TIAN_DI_TU_KEY
+        };
+        
+        function initMaps() {
+            // 初始化首页地图（高德地图暗色背景）
+            if (document.getElementById('homeMap')) {
+                homeMap = new AMap.Map('homeMap', {
+                    zoom: 15,
+                    center: [121.4737, 31.2304], // 默认上海
+                    mapStyle: 'amap://styles/dark',
+                    features: ['bg', 'road', 'building']
+                });
+            }
+        }
+        
+        // 切换地图类型（高德/天地图）
+        function switchMapType(type) {
+            currentMapType = type;
+            if (type === 'tianditu') {
+                showToast('已切换到天地图', 'success');
+            } else {
+                showToast('已切换到高德地图', 'success');
+            }
+        }
+        
+        // 添加天地图图层到高德地图
+        function addTianDiTuLayer(map, layerType) {
+            if (layerType === 'vec') {
+                // 矢量底图
+                const vecLayer = new AMap.TileLayer({
+                    getTileUrl: function(x, y, z) {
+                        return TDT_LAYERS.vec.replace('{x}', x).replace('{y}', y).replace('{z}', z);
+                    },
+                    zIndex: 1
+                });
+                map.add(vecLayer);
+                
+                // 矢量注记
+                const cvaLayer = new AMap.TileLayer({
+                    getTileUrl: function(x, y, z) {
+                        return TDT_LAYERS.cva.replace('{x}', x).replace('{y}', y).replace('{z}', z);
+                    },
+                    zIndex: 2
+                });
+                map.add(cvaLayer);
+            } else if (layerType === 'img') {
+                // 影像底图
+                const imgLayer = new AMap.TileLayer({
+                    getTileUrl: function(x, y, z) {
+                        return TDT_LAYERS.img.replace('{x}', x).replace('{y}', y).replace('{z}', z);
+                    },
+                    zIndex: 1
+                });
+                map.add(imgLayer);
+                
+                // 影像注记
+                const ciaLayer = new AMap.TileLayer({
+                    getTileUrl: function(x, y, z) {
+                        return TDT_LAYERS.cia.replace('{x}', x).replace('{y}', y).replace('{z}', z);
+                    },
+                    zIndex: 2
+                });
+                map.add(ciaLayer);
+            }
+        }
+
+        // ==================== 定位功能 ====================
+        function startLocationTracking() {
+            if (!navigator.geolocation) {
+                document.getElementById('homeLocationBadge').innerHTML = '<i class="fas fa-exclamation-circle"></i>定位不支持';
+                return;
+            }
+
+            // 使用高德地图定位
+            AMap.plugin('AMap.Geolocation', function() {
+                geolocation = new AMap.Geolocation({
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    buttonOffset: new AMap.Pixel(10, 20),
+                    zoomToAccuracy: true,
+                    buttonPosition: 'RB'
+                });
+
+                // 获取当前位置
+                geolocation.getCurrentPosition(function(status, result) {
+                    if (status === 'complete') {
+                        onLocationSuccess(result);
+                    } else {
+                        onLocationError(result);
+                    }
+                });
+
+                // 持续监听位置变化
+                geolocation.watchPosition(function(status, result) {
+                    if (status === 'complete') {
+                        onLocationUpdate(result);
+                    }
+                });
+            });
+
+            // 备用：浏览器原生定位
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    const lng = position.coords.longitude;
+                    const lat = position.coords.latitude;
+                    updatePositionDisplay(lng, lat, 'GPS定位成功');
+                },
+                function(error) {
+                    console.log('GPS定位失败:', error);
+                },
+                { enableHighAccuracy: true, timeout: 10000 }
+            );
+        }
+
+        function onLocationSuccess(result) {
+            const lng = result.position.lng;
+            const lat = result.position.lat;
+            currentPosition = [lng, lat];
+            
+            // 更新首页地图
+            if (homeMap) {
+                homeMap.setCenter([lng, lat]);
+                homeMap.setZoom(16);
+                
+                // 添加定位标记
+                if (currentMarker) {
+                    homeMap.remove(currentMarker);
+                }
+                currentMarker = new AMap.Marker({
+                    position: [lng, lat],
+                    icon: new AMap.Icon({
+                        size: new AMap.Size(30, 30),
+                        image: 'https://webapi.amap.com/theme/v1.3/markers/n/mark_b.png',
+                        imageSize: new AMap.Size(30, 30)
+                    }),
+                    offset: new AMap.Pixel(-15, -30)
+                });
+                homeMap.add(currentMarker);
+            }
+
+            // 逆地理编码获取地址
+            getAddressFromPosition(lng, lat);
+            
+            // 保存用户位置
+            saveUserLocation(lng, lat);
+        }
+
+        function onLocationUpdate(result) {
+            const lng = result.position.lng;
+            const lat = result.position.lat;
+            currentPosition = [lng, lat];
+            
+            // 更新首页地图位置
+            if (homeMap && currentMarker) {
+                currentMarker.setPosition([lng, lat]);
+            }
+            
+            // 如果全屏地图打开，也更新
+            if (fullMap && document.getElementById('mapPage').classList.contains('active')) {
+                fullMap.setCenter([lng, lat]);
+            }
+            
+            saveUserLocation(lng, lat);
+        }
+
+        function onLocationError(result) {
+            document.getElementById('homeLocationBadge').innerHTML = '<i class="fas fa-exclamation-circle"></i>定位失败';
+            showToast('定位失败，请检查GPS权限', 'error');
+        }
+
+        function updatePositionDisplay(lng, lat, message) {
+            document.getElementById('homeLocationBadge').innerHTML = `<i class="fas fa-location-arrow"></i>${message}`;
+            
+            if (homeMap) {
+                homeMap.setCenter([lng, lat]);
+                homeMap.setZoom(16);
+            }
+        }
+
+        function getAddressFromPosition(lng, lat) {
+            AMap.plugin('AMap.Geocoder', function() {
+                geocoder = new AMap.Geocoder({
+                    radius: 1000,
+                    extensions: 'all'
+                });
+                
+                geocoder.getAddress([lng, lat], function(status, result) {
+                    if (status === 'complete' && result.regeocode) {
+                        const address = result.regeocode.formattedAddress;
+                        const addressComponent = result.regeocode.addressComponent;
+                        const street = addressComponent.street || addressComponent.township || '';
+                        document.getElementById('homeLocationBadge').innerHTML = 
+                            `<i class="fas fa-map-marker-alt"></i>${street || '当前位置'}`;
+                    }
+                });
+            });
+        }
+
+        function saveUserLocation(lng, lat) {
+            if (currentUser) {
+                const userIndex = userDatabase.findIndex(u => u.account === currentUser.account);
+                if (userIndex !== -1) {
+                    userDatabase[userIndex].lastLocation = { lng, lat, time: new Date().toISOString() };
+                    userDatabase[userIndex].lastActive = new Date().toISOString();
+                    localStorage.setItem('userDatabase', JSON.stringify(userDatabase));
+                }
+            }
+        }
+
+        // ==================== 道路搜索功能 ====================
+        function searchRoad() {
+            const keyword = document.getElementById('roadSearchInput').value.trim();
+            if (!keyword) {
+                showToast('请输入搜索关键词', 'warning');
+                return;
+            }
+
+            const resultsContainer = document.getElementById('searchResults');
+            const mapContainer = document.getElementById('searchResultMapContainer');
+            
+            resultsContainer.innerHTML = '<div class="search-loading"><i class="fas fa-spinner"></i>搜索中...</div>';
+            mapContainer.style.display = 'none';
+
+            // 使用高德地图地点搜索
+            AMap.plugin('AMap.PlaceSearch', function() {
+                placeSearch = new AMap.PlaceSearch({
+                    pageSize: 5,
+                    pageIndex: 1,
+                    extensions: 'all'
+                });
+
+                placeSearch.search(keyword, function(status, result) {
+                    resultsContainer.innerHTML = '';
+                    
+                    if (status === 'complete' && result.info === 'OK' && result.poiList && result.poiList.pois.length > 0) {
+                        const pois = result.poiList.pois;
+                        
+                        // 显示搜索结果地图
+                        mapContainer.style.display = 'block';
+                        
+                        // 初始化搜索结果地图
+                        if (!searchResultMap) {
+                            searchResultMap = new AMap.Map('searchResultMap', {
+                                zoom: 14,
+                                features: ['bg', 'road', 'building']
+                            });
+                        }
+                        
+                        searchResultMap.clearMap();
+                        
+                        // 添加标记并调整视野
+                        const markers = [];
+                        const bounds = new AMap.Bounds();
+                        
+                        pois.forEach((poi, index) => {
+                            const marker = new AMap.Marker({
+                                position: poi.location,
+                                title: poi.name,
+                                label: {
+                                    content: (index + 1).toString(),
+                                    offset: new AMap.Pixel(0, 0)
+                                }
+                            });
+                            searchResultMap.add(marker);
+                            markers.push(marker);
+                            bounds.extend(poi.location);
+                            
+                            // 创建结果项
+                            const resultItem = document.createElement('div');
+                            resultItem.className = 'search-result-item';
+                            resultItem.innerHTML = `
+                                <div class="search-result-name">${index + 1}. ${poi.name}</div>
+                                <div class="search-result-address">${poi.address || '暂无地址'}</div>
+                            `;
+                            resultItem.onclick = function() {
+                                // 高亮选中项
+                                document.querySelectorAll('.search-result-item').forEach(el => el.classList.remove('active'));
+                                resultItem.classList.add('active');
+                                
+                                // 地图聚焦到该位置
+                                searchResultMap.setCenter(poi.location);
+                                searchResultMap.setZoom(16);
+                                
+                                // 选择该道路
+                                selectSearchedRoad(poi);
+                            };
+                            resultsContainer.appendChild(resultItem);
+                        });
+                        
+                        // 调整地图视野显示所有结果
+                        searchResultMap.setBounds(bounds);
+                        
+                        // 隐藏默认列表
+                        document.getElementById('defaultRoadList').style.display = 'none';
+                        
+                    } else {
+                        resultsContainer.innerHTML = '<div class="search-loading"><i class="fas fa-info-circle"></i>未找到相关道路，请尝试其他关键词</div>';
+                        mapContainer.style.display = 'none';
+                    }
+                });
+            });
+        }
+
+        function selectSearchedRoad(poi) {
+            // 提取道路信息
+            const roadName = poi.name;
+            const address = poi.address || '';
+            
+            // 更新当前道路
+            currentRoad = {
+                name: roadName,
+                length: (Math.random() * 30 + 5).toFixed(1),
+                type: '沥青混凝土路面',
+                date: new Date().toISOString().split('T')[0],
+                location: poi.location,
+                address: address
+            };
+            
+            // 更新UI
+            document.getElementById('currentRoadName').textContent = roadName;
+            document.getElementById('currentRoadLength').textContent = currentRoad.length + ' km';
+            document.getElementById('currentRoadType').textContent = currentRoad.type;
+            document.getElementById('currentRoadDate').textContent = currentRoad.date;
+            
+            // 更新首页地图到该位置
+            if (homeMap) {
+                homeMap.setCenter(poi.location);
+                homeMap.setZoom(16);
+                
+                if (currentMarker) {
+                    homeMap.remove(currentMarker);
+                }
+                currentMarker = new AMap.Marker({
+                    position: poi.location,
+                    title: roadName,
+                    icon: new AMap.Icon({
+                        size: new AMap.Size(30, 30),
+                        image: 'https://webapi.amap.com/theme/v1.3/markers/n/mark_r.png',
+                        imageSize: new AMap.Size(30, 30)
+                    }),
+                    offset: new AMap.Pixel(-15, -30)
+                });
+                homeMap.add(currentMarker);
+            }
+            
+            // 更新位置显示
+            document.getElementById('homeLocationBadge').innerHTML = `<i class="fas fa-road"></i>${roadName}`;
+            document.getElementById('homeMapOverlay').classList.add('active');
+            
+            // 关闭模态框
+            closeModal('roadModal');
+            
+            showToast(`已选择道路：${roadName}`, 'success');
+            
+            // 保存到本地存储
+            localStorage.setItem('currentRoad', JSON.stringify(currentRoad));
+        }
+
+        // ==================== 全屏地图 ====================
+        function openFullMap() {
+            document.getElementById('mapPage').classList.add('active');
+            
+            if (!fullMap) {
+                fullMap = new AMap.Map('fullMap', {
+                    zoom: 16,
+                    features: ['bg', 'road', 'building', 'point']
+                });
+                
+                // 添加工具条和比例尺
+                AMap.plugin(['AMap.ToolBar', 'AMap.Scale'], function() {
+                    fullMap.addControl(new AMap.ToolBar());
+                    fullMap.addControl(new AMap.Scale());
+                });
+            }
+            
+            // 设置地图中心到当前位置
+            if (currentPosition) {
+                fullMap.setCenter(currentPosition);
+                
+                // 添加定位标记
+                fullMap.clearMap();
+                new AMap.Marker({
+                    position: currentPosition,
+                    title: '当前位置',
+                    map: fullMap
+                });
+            }
+        }
+
+        function closeFullMap() {
+            document.getElementById('mapPage').classList.remove('active');
+        }
+
+        function locatePosition() {
+            if (geolocation) {
+                geolocation.getCurrentPosition(function(status, result) {
+                    if (status === 'complete') {
+                        fullMap.setCenter([result.position.lng, result.position.lat]);
+                        fullMap.setZoom(18);
+                        
+                        fullMap.clearMap();
+                        new AMap.Marker({
+                            position: [result.position.lng, result.position.lat],
+                            title: '当前位置',
+                            map: fullMap
+                        });
+                    }
+                });
+            }
+        }
+
+        function zoomIn() {
+            if (fullMap) fullMap.zoomIn();
+        }
+
+        function zoomOut() {
+            if (fullMap) fullMap.zoomOut();
+        }
+
+        // ==================== 登录功能 ====================
+        function togglePassword(inputId, toggle) {
+            const input = document.getElementById(inputId);
+            const icon = toggle.querySelector('i');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.classList.remove('fa-eye');
+                icon.classList.add('fa-eye-slash');
+            } else {
+                input.type = 'password';
+                icon.classList.remove('fa-eye-slash');
+                icon.classList.add('fa-eye');
+            }
+        }
+
+        function handleLogin() {
+            const btn = document.getElementById('loginBtn');
+            const account = document.getElementById('loginAccount').value;
+            const password = document.getElementById('loginPassword').value;
+            
+            if (!account || !password) {
+                showToast('请输入账号和密码', 'warning');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loading-spinner"></span>登录中...';
+
+            setTimeout(() => {
+                const user = userDatabase.find(u => u.account === account && u.password === password);
+                
+                if (user) {
+                    currentUser = user;
+                    user.status = 'online';
+                    user.lastActive = new Date().toISOString();
+                    localStorage.setItem('userDatabase', JSON.stringify(userDatabase));
+                    localStorage.setItem('currentUser', JSON.stringify(currentUser));
+                    
+                    document.getElementById('loginPage').style.display = 'none';
+                    document.getElementById('mainPage').style.display = 'block';
+                    
+                    updateProfileDisplay();
+                    showToast('登录成功！', 'success');
+                } else {
+                    showToast('账号或密码错误', 'error');
+                }
+                
+                btn.disabled = false;
+                btn.innerHTML = '登录';
+            }, 1500);
+        }
+
+        function guestLogin() {
+            currentUser = { name: '游客', role: '访客', dept: '-', account: 'guest' };
+            localStorage.setItem('currentUser', JSON.stringify(currentUser));
+            document.getElementById('loginPage').style.display = 'none';
+            document.getElementById('mainPage').style.display = 'block';
+            updateProfileDisplay();
+            showToast('欢迎游客访问！', 'success');
+        }
+
+        function logout() {
+            if (currentUser && currentUser.account !== 'guest') {
+                const userIndex = userDatabase.findIndex(u => u.account === currentUser.account);
+                if (userIndex !== -1) {
+                    userDatabase[userIndex].status = 'offline';
+                    localStorage.setItem('userDatabase', JSON.stringify(userDatabase));
+                }
+            }
+            currentUser = null;
+            localStorage.removeItem('currentUser');
+            location.reload();
+        }
+
+        // ==================== 页面切换 ====================
+        function switchTab(tab) {
+            document.querySelectorAll('.page-content').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            
+            if (tab === 'home') {
+                document.getElementById('homePage').classList.add('active');
+                document.querySelectorAll('.nav-item')[0].classList.add('active');
+            } else if (tab === 'stats') {
+                document.getElementById('statsPage').classList.add('active');
+                document.querySelectorAll('.nav-item')[1].classList.add('active');
+            } else if (tab === 'records') {
+                showMyRecords();
+                document.querySelectorAll('.nav-item')[3].classList.add('active');
+            } else if (tab === 'profile') {
+                document.getElementById('profilePage').classList.add('active');
+                document.querySelectorAll('.nav-item')[4].classList.add('active');
+            }
+        }
+
+        // ==================== 道路选择 ====================
+        function showRoadSelect() {
+            document.getElementById('roadModal').classList.add('active');
+            document.getElementById('roadSearchInput').value = '';
+            document.getElementById('searchResults').innerHTML = '';
+            document.getElementById('searchResultMapContainer').style.display = 'none';
+            document.getElementById('defaultRoadList').style.display = 'block';
+            
+            // 延迟初始化搜索结果地图
+            setTimeout(() => {
+                if (!searchResultMap && document.getElementById('searchResultMap')) {
+                    searchResultMap = new AMap.Map('searchResultMap', {
+                        zoom: 14,
+                        features: ['bg', 'road', 'building']
+                    });
+                }
+            }, 300);
+        }
+
+        function selectRoad(name, length, type, date) {
+            currentRoad = { name, length, type, date };
+            
+            document.getElementById('currentRoadName').textContent = name;
+            document.getElementById('currentRoadLength').textContent = length + ' km';
+            document.getElementById('currentRoadType').textContent = type;
+            document.getElementById('currentRoadDate').textContent = date;
+            
+            document.querySelectorAll('.road-item-check').forEach(c => c.classList.remove('active'));
+            document.getElementById('check-' + name.split(/[线道]/)[0]).classList.add('active');
+            
+            localStorage.setItem('currentRoad', JSON.stringify(currentRoad));
+            closeModal('roadModal');
+            showToast('已选择：' + name, 'success');
+        }
+
+        // ==================== 拍照功能 ====================
+        function openCamera() {
+            if (!currentRoad) {
+                showToast('请先选择巡检道路', 'warning');
+                showRoadSelect();
+                return;
+            }
+            
+            document.getElementById('cameraModal').classList.add('active');
+            resetCamera();
+        }
+
+        function resetCamera() {
+            document.getElementById('cameraPlaceholder').style.display = 'block';
+            document.getElementById('cameraVideo').style.display = 'none';
+            document.getElementById('capturedImage').style.display = 'none';
+            document.getElementById('captureBtn').style.display = 'inline-flex';
+            document.getElementById('retakeBtn').style.display = 'none';
+            document.getElementById('analyzeBtn').style.display = 'none';
+            document.getElementById('aiResult').style.display = 'none';
+            document.getElementById('diseaseTypeSection').style.display = 'none';
+            document.getElementById('roadDetailSection').style.display = 'none';
+            selectedDiseaseTypes = [];
+            document.querySelectorAll('.disease-type-item').forEach(item => item.classList.remove('selected'));
+            
+            startCamera();
+        }
+
+        async function startCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
+                });
+                currentStream = stream;
+                const video = document.getElementById('cameraVideo');
+                video.srcObject = stream;
+                document.getElementById('cameraPlaceholder').style.display = 'none';
+                video.style.display = 'block';
+            } catch (err) {
+                showToast('无法访问相机，请检查权限', 'error');
+                console.error('Camera error:', err);
+            }
+        }
+
+        function capturePhoto() {
+            const video = document.getElementById('cameraVideo');
+            const canvas = document.getElementById('cameraCanvas');
+            const img = document.getElementById('capturedImage');
+            
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+            
+            capturedImageData = canvas.toDataURL('image/jpeg', 0.9);
+            img.src = capturedImageData;
+            
+            video.style.display = 'none';
+            img.style.display = 'block';
+            
+            document.getElementById('captureBtn').style.display = 'none';
+            document.getElementById('retakeBtn').style.display = 'inline-flex';
+            document.getElementById('analyzeBtn').style.display = 'inline-flex';
+            
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+            }
+        }
+
+        function retakePhoto() {
+            resetCamera();
+        }
+
+        // ==================== AI分析 ====================
+        async function analyzePhoto() {
+            const btn = document.getElementById('analyzeBtn');
+            btn.innerHTML = '<span class="loading-spinner"></span>AI分析中...';
+            btn.disabled = true;
+            
+            if (!capturedImageData) {
+                showToast('请先拍摄照片', 'warning');
+                btn.innerHTML = '<i class="fas fa-brain"></i>AI分析';
+                btn.disabled = false;
+                return;
+            }
+            
+            try {
+                // 调用AI检测API
+                const result = await callAIDetectionAPI(capturedImageData);
+                
+                if (result.success) {
+                    // 保存分析结果
+                    aiAnalysisResult = result;
+                    
+                    // 显示检测结果
+                    displayAIResults(result);
+                    
+                    // 在图像上绘制检测框
+                    drawDetectionBoxes(result.detections);
+                    
+                    showToast(`AI分析完成！检测到 ${result.num_detections} 处病害`, 'success');
+                } else {
+                    // API调用失败，使用模拟数据
+                    console.warn('AI API调用失败，使用模拟数据:', result.error);
+                    useMockAIResult();
+                }
+            } catch (error) {
+                console.error('AI分析错误:', error);
+                useMockAIResult();
+            }
+            
+            btn.innerHTML = '<i class="fas fa-brain"></i>AI分析';
+            btn.disabled = false;
+        }
+        
+        // 调用AI检测API
+        async function callAIDetectionAPI(imageData) {
+            try {
+                const response = await fetch(`${AI_API_BASE_URL}/api/detect`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        image: imageData
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                return await response.json();
+            } catch (error) {
+                console.error('API调用失败:', error);
+                return { success: false, error: error.message };
+            }
+        }
+        
+        // 显示AI分析结果
+        function displayAIResults(result) {
+            const detections = result.detections || [];
+            
+            if (detections.length === 0) {
+                // 未检测到病害
+                document.getElementById('aiDiseaseType').textContent = '未检测到病害';
+                document.getElementById('aiDiseaseType').style.color = '#10b981';
+                document.getElementById('aiSeverity').textContent = '良好';
+                document.getElementById('aiSeverity').className = 'ai-result-value severity-low';
+                document.getElementById('aiArea').textContent = '0 m²';
+                document.getElementById('aiSuggestion').textContent = '道路状况良好，建议定期巡检';
+            } else {
+                // 获取最严重的病害
+                const mainDisease = detections.sort((a, b) => b.confidence - a.confidence)[0];
+                const diseaseInfo = DISEASE_TYPES[mainDisease.name_en] || { name: mainDisease.name, severity: 'medium' };
+                
+                // 统计各类病害
+                const diseaseCounts = {};
+                let totalArea = 0;
+                detections.forEach(d => {
+                    diseaseCounts[d.name] = (diseaseCounts[d.name] || 0) + 1;
+                    totalArea += d.area || 0;
+                });
+                
+                // 生成病害描述
+                const diseaseDesc = Object.entries(diseaseCounts)
+                    .map(([name, count]) => `${name}${count}处`)
+                    .join('，');
+                
+                document.getElementById('aiDiseaseType').textContent = diseaseDesc;
+                document.getElementById('aiDiseaseType').style.color = '#1e293b';
+                document.getElementById('aiSeverity').textContent = 
+                    mainDisease.severity === 'high' ? '严重' : 
+                    mainDisease.severity === 'medium' ? '中等' : '轻微';
+                document.getElementById('aiSeverity').className = 'ai-result-value severity-' + mainDisease.severity;
+                document.getElementById('aiArea').textContent = (totalArea / 10000).toFixed(2) + ' m²';
+                
+                // 生成建议
+                const suggestion = generateTreatmentSuggestion(mainDisease, detections.length);
+                document.getElementById('aiSuggestion').textContent = suggestion;
+            }
+            
+            // 显示道路状况评分
+            if (result.road_condition) {
+                const condition = result.road_condition;
+                const scoreEl = document.getElementById('aiSeverity');
+                scoreEl.textContent += ` (评分: ${condition.score}分)`;
+            }
+            
+            // 显示结果区域
+            document.getElementById('aiResult').style.display = 'block';
+            document.getElementById('diseaseTypeSection').style.display = 'block';
+            document.getElementById('roadDetailSection').style.display = 'block';
+            
+            // 填充道路详情
+            if (currentRoad) {
+                document.getElementById('detailRoadName').textContent = currentRoad.name;
+                document.getElementById('detailRoadLevel').textContent = 
+                    currentRoad.name.includes('G') ? '国道' : 
+                    currentRoad.name.includes('S') ? '省道' : 
+                    currentRoad.name.includes('X') ? '县道' : '市政道路';
+                document.getElementById('detailRoadType').textContent = currentRoad.type || '沥青路面';
+                document.getElementById('detailMaintainer').textContent = 
+                    currentUser ? currentUser.dept : '市政养护部门';
+            }
+        }
+        
+        // 在图像上绘制检测框
+        function drawDetectionBoxes(detections) {
+            if (!detections || detections.length === 0) return;
+            
+            const canvas = document.getElementById('cameraCanvas');
+            const ctx = canvas.getContext('2d');
+            const img = document.getElementById('capturedImage');
+            
+            // 重新绘制图像
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            
+            // 绘制检测框
+            detections.forEach((det, index) => {
+                const [x1, y1, x2, y2] = det.bbox;
+                const diseaseInfo = DISEASE_TYPES[det.name_en] || { color: '#ef4444', severity: 'medium' };
+                
+                // 缩放坐标到canvas尺寸
+                const scaleX = canvas.width / img.naturalWidth;
+                const scaleY = canvas.height / img.naturalHeight;
+                const sx1 = x1 * scaleX;
+                const sy1 = y1 * scaleY;
+                const sx2 = x2 * scaleX;
+                const sy2 = y2 * scaleY;
+                
+                // 绘制矩形框
+                ctx.strokeStyle = diseaseInfo.color;
+                ctx.lineWidth = 3;
+                ctx.strokeRect(sx1, sy1, sx2 - sx1, sy2 - sy1);
+                
+                // 绘制标签背景
+                const label = `${det.name} ${(det.confidence * 100).toFixed(0)}%`;
+                ctx.font = 'bold 14px Arial';
+                const textWidth = ctx.measureText(label).width;
+                ctx.fillStyle = diseaseInfo.color;
+                ctx.fillRect(sx1, sy1 - 22, textWidth + 10, 22);
+                
+                // 绘制标签文字
+                ctx.fillStyle = '#fff';
+                ctx.fillText(label, sx1 + 5, sy1 - 6);
+            });
+            
+            // 更新显示
+            img.src = canvas.toDataURL('image/jpeg', 0.9);
+            capturedImageData = img.src;
+        }
+        
+        // 生成治理建议
+        function generateTreatmentSuggestion(mainDisease, totalCount) {
+            const severity = mainDisease.severity;
+            const name = mainDisease.name;
+            
+            if (severity === 'high') {
+                return `检测到${totalCount}处病害，其中${name}较为严重，建议立即安排维修，避免影响行车安全。`;
+            } else if (severity === 'medium') {
+                return `检测到${totalCount}处病害，${name}需要关注，建议尽快安排修补。`;
+            } else {
+                return `检测到${totalCount}处轻微病害，建议纳入日常维护计划。`;
+            }
+        }
+        
+        // 使用模拟数据（API不可用时）
+        function useMockAIResult() {
+            const diseases = ['裂缝', '坑槽', '沉陷', '车辙', '标线磨损'];
+            const severities = ['轻微', '中等', '严重'];
+            
+            const randomDisease = diseases[Math.floor(Math.random() * diseases.length)];
+            const randomSeverity = severities[Math.floor(Math.random() * severities.length)];
+            const randomArea = (Math.random() * 2 + 0.1).toFixed(2);
+            
+            aiAnalysisResult = {
+                success: true,
+                num_detections: Math.floor(Math.random() * 3) + 1,
+                detections: [{
+                    name: randomDisease,
+                    name_en: 'crack',
+                    confidence: Math.random() * 0.3 + 0.7,
+                    severity: randomSeverity === '严重' ? 'high' : randomSeverity === '中等' ? 'medium' : 'low',
+                    bbox: [100, 100, 300, 300],
+                    area: randomArea * 10000
+                }],
+                road_condition: {
+                    score: Math.floor(Math.random() * 40) + 60,
+                    level: randomSeverity === '严重' ? '较差' : randomSeverity === '中等' ? '一般' : '良好'
+                }
+            };
+            
+            displayAIResults(aiAnalysisResult);
+            
+            document.getElementById('aiResult').style.display = 'block';
+            document.getElementById('diseaseTypeSection').style.display = 'block';
+            document.getElementById('roadDetailSection').style.display = 'block';
+            
+            showToast('AI分析完成（模拟数据）', 'success');
+        }
+
+        function toggleDiseaseType(element, type) {
+            element.classList.toggle('selected');
+            if (element.classList.contains('selected')) {
+                if (!selectedDiseaseTypes.includes(type)) selectedDiseaseTypes.push(type);
+            } else {
+                selectedDiseaseTypes = selectedDiseaseTypes.filter(t => t !== type);
+            }
+        }
+
+        // ==================== 语音输入 ====================
+        function initSpeechRecognition() {
+            if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                recognition = new SpeechRecognition();
+                recognition.lang = 'zh-CN';
+                recognition.continuous = false;
+                recognition.interimResults = false;
+                
+                recognition.onresult = function(event) {
+                    const transcript = event.results[0][0].transcript;
+                    const description = document.getElementById('diseaseDescription');
+                    if (description) description.value += transcript;
+                    const feedbackText = document.getElementById('feedbackText');
+                    if (feedbackText) feedbackText.value += transcript;
+                    stopRecording();
+                };
+                
+                recognition.onerror = function(event) {
+                    showToast('语音识别失败，请重试', 'error');
+                    stopRecording();
+                };
+                
+                recognition.onend = function() {
+                    stopRecording();
+                };
+            }
+        }
+
+        function toggleVoiceInput() {
+            if (!recognition) {
+                showToast('您的浏览器不支持语音识别', 'warning');
+                return;
+            }
+            if (isRecording) {
+                recognition.stop();
+            } else {
+                startRecording('voiceBtn', 'voiceText');
+                recognition.start();
+            }
+        }
+
+        function toggleFeedbackVoice() {
+            if (!recognition) {
+                showToast('您的浏览器不支持语音识别', 'warning');
+                return;
+            }
+            if (isRecording) {
+                recognition.stop();
+            } else {
+                startRecording('feedbackVoiceBtn', 'feedbackVoiceText');
+                recognition.start();
+            }
+        }
+
+        function startRecording(btnId, textId) {
+            isRecording = true;
+            document.getElementById(btnId).classList.add('recording');
+            document.getElementById(textId).textContent = '正在录音...';
+        }
+
+        function stopRecording() {
+            isRecording = false;
+            const voiceBtn = document.getElementById('voiceBtn');
+            const feedbackVoiceBtn = document.getElementById('feedbackVoiceBtn');
+            if (voiceBtn) {
+                voiceBtn.classList.remove('recording');
+                document.getElementById('voiceText').textContent = '点击语音输入';
+            }
+            if (feedbackVoiceBtn) {
+                feedbackVoiceBtn.classList.remove('recording');
+                document.getElementById('feedbackVoiceText').textContent = '点击语音输入';
+            }
+        }
+
+        // ==================== 提交巡检记录 ====================
+        function submitInspection() {
+            if (selectedDiseaseTypes.length === 0) {
+                showToast('请至少选择一种病害类型', 'warning');
+                return;
+            }
+            
+            const record = {
+                id: Date.now(),
+                roadName: currentRoad.name,
+                diseaseTypes: [...selectedDiseaseTypes],
+                aiResult: aiAnalysisResult,
+                description: document.getElementById('diseaseDescription').value,
+                image: capturedImageData,
+                location: currentPosition,
+                inspector: currentUser ? currentUser.name : '游客',
+                timestamp: new Date().toLocaleString('zh-CN'),
+                status: 'pending'
+            };
+            
+            inspectionRecords.unshift(record);
+            localStorage.setItem('inspectionRecords', JSON.stringify(inspectionRecords));
+            
+            updateStats();
+            renderRecentRecords();
+            closeModal('cameraModal');
+            showToast('巡检记录提交成功！', 'success');
+        }
+
+        // ==================== 更新统计 ====================
+        function updateStats() {
+            document.getElementById('totalRecords').textContent = inspectionRecords.length;
+            document.getElementById('myRecordCount').textContent = inspectionRecords.length + '条';
+            
+            let issues = 0;
+            let pending = 0;
+            inspectionRecords.forEach(r => {
+                issues += r.diseaseTypes ? r.diseaseTypes.length : 1;
+                if (r.status === 'pending') pending++;
+            });
+            
+            document.getElementById('totalIssues').textContent = issues;
+            document.getElementById('pendingCount').textContent = pending;
+            document.getElementById('monthIssues').textContent = issues;
+            document.getElementById('adminTotalRecords').textContent = inspectionRecords.length;
+            document.getElementById('adminTotalIssues').textContent = issues;
+            
+            const totalMileage = (inspectionRecords.length * 1.5).toFixed(1);
+            document.getElementById('monthMileage').textContent = totalMileage + ' km';
+        }
+
+        // ==================== 渲染记录列表 ====================
+        function renderRecentRecords() {
+            const container = document.getElementById('recentRecords');
+            
+            if (inspectionRecords.length === 0) {
+                container.innerHTML = '<div class="empty-state"><i class="fas fa-inbox"></i><p>暂无巡检记录</p></div>';
+                return;
+            }
+            
+            container.innerHTML = inspectionRecords.slice(0, 5).map(record => `
+                <div class="record-card" onclick="showRecordDetail(${record.id})">
+                    <div class="record-header">
+                        <div class="record-type">
+                            <div class="record-type-icon ${record.diseaseTypes && record.diseaseTypes[0] === '裂缝' ? 'crack' : record.diseaseTypes && record.diseaseTypes[0] === '坑槽' ? 'pothole' : 'other'}">
+                                <i class="fas fa-${record.diseaseTypes && record.diseaseTypes[0] === '裂缝' ? 'wave-square' : record.diseaseTypes && record.diseaseTypes[0] === '坑槽' ? 'circle' : 'exclamation'}"></i>
+                            </div>
+                            <div class="record-type-text">${record.diseaseTypes ? record.diseaseTypes.join(', ') : '病害检测'}</div>
+                        </div>
+                        <div class="record-status ${record.status}">${record.status === 'pending' ? '待处理' : record.status === 'processing' ? '处理中' : '已完成'}</div>
+                    </div>
+                    <div class="record-info">
+                        <span><i class="fas fa-road"></i>${record.roadName}</span>
+                        <span><i class="fas fa-user"></i>${record.inspector}</span>
+                        <span><i class="fas fa-clock"></i>${record.timestamp}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ==================== 记录详情 ====================
+        function showRecordDetail(recordId) {
+            const record = inspectionRecords.find(r => r.id === recordId);
+            if (!record) return;
+            
+            const content = document.getElementById('recordDetailContent');
+            content.innerHTML = `
+                ${record.image ? `<img src="${record.image}" class="detail-image" alt="巡检照片">` : ''}
+                <div class="detail-section">
+                    <div class="detail-section-title"><i class="fas fa-info-circle"></i>基本信息</div>
+                    <div class="detail-info-grid">
+                        <div class="detail-info-item"><div class="detail-info-label">道路名称</div><div class="detail-info-value">${record.roadName}</div></div>
+                        <div class="detail-info-item"><div class="detail-info-label">巡检人员</div><div class="detail-info-value">${record.inspector}</div></div>
+                        <div class="detail-info-item"><div class="detail-info-label">巡检时间</div><div class="detail-info-value">${record.timestamp}</div></div>
+                        <div class="detail-info-item"><div class="detail-info-label">处理状态</div><div class="detail-info-value">${record.status === 'pending' ? '待处理' : record.status === 'processing' ? '处理中' : '已完成'}</div></div>
+                    </div>
+                </div>
+                <div class="detail-section">
+                    <div class="detail-section-title"><i class="fas fa-bug"></i>病害信息</div>
+                    <div class="detail-info-grid">
+                        <div class="detail-info-item"><div class="detail-info-label">病害类型</div><div class="detail-info-value">${record.diseaseTypes ? record.diseaseTypes.join(', ') : '-'}</div></div>
+                        <div class="detail-info-item"><div class="detail-info-label">严重程度</div><div class="detail-info-value">${record.aiResult ? record.aiResult.severity : '-'}</div></div>
+                        <div class="detail-info-item"><div class="detail-info-label">病害面积</div><div class="detail-info-value">${record.aiResult ? record.aiResult.area : '-'}</div></div>
+                        <div class="detail-info-item"><div class="detail-info-label">建议措施</div><div class="detail-info-value">${record.aiResult ? record.aiResult.suggestion : '-'}</div></div>
+                    </div>
+                </div>
+                ${record.description ? `
+                <div class="detail-section">
+                    <div class="detail-section-title"><i class="fas fa-comment"></i>补充说明</div>
+                    <div class="detail-description">${record.description}</div>
+                </div>
+                ` : ''}
+            `;
+            
+            document.getElementById('recordDetailModal').classList.add('active');
+        }
+
+        // ==================== 个人资料 ====================
+        function updateProfileDisplay() {
+            if (!currentUser) return;
+            document.getElementById('profileName').textContent = currentUser.name;
+            document.getElementById('profileRole').textContent = currentUser.role;
+            document.getElementById('profileDept').textContent = currentUser.dept || '养护部门';
+        }
+
+        function editProfile() {
+            if (!currentUser) return;
+            document.getElementById('editName').value = currentUser.name || '';
+            document.getElementById('editDept').value = currentUser.dept || '';
+            document.getElementById('editPosition').value = currentUser.position || '';
+            document.getElementById('editPhone').value = currentUser.phone || '';
+            document.getElementById('editProfileModal').classList.add('active');
+        }
+
+        function saveProfile() {
+            if (!currentUser) return;
+            
+            currentUser.name = document.getElementById('editName').value;
+            currentUser.dept = document.getElementById('editDept').value;
+            currentUser.position = document.getElementById('editPosition').value;
+            currentUser.phone = document.getElementById('editPhone').value;
+            
+            const userIndex = userDatabase.findIndex(u => u.account === currentUser.account);
+            if (userIndex !== -1) {
+                userDatabase[userIndex] = { ...userDatabase[userIndex], ...currentUser };
+                localStorage.setItem('userDatabase', JSON.stringify(userDatabase));
+            }
+            localStorage.setItem('currentUser', JSON.stringify(currentUser));
+            
+            updateProfileDisplay();
+            closeModal('editProfileModal');
+            showToast('资料保存成功！', 'success');
+        }
+
+        // ==================== 我的记录 ====================
+        function showMyRecords() {
+            document.querySelectorAll('.page-content').forEach(p => p.classList.remove('active'));
+            document.getElementById('homePage').classList.add('active');
+            document.querySelector('.recent-section').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // ==================== 意见反馈 ====================
+        function showFeedback() {
+            document.getElementById('feedbackModal').classList.add('active');
+        }
+
+        function submitFeedback() {
+            const text = document.getElementById('feedbackText').value;
+            if (!text.trim()) {
+                showToast('请输入反馈内容', 'warning');
+                return;
+            }
+            
+            const feedbacks = JSON.parse(localStorage.getItem('feedbacks') || '[]');
+            feedbacks.push({
+                user: currentUser ? currentUser.name : '游客',
+                content: text,
+                time: new Date().toLocaleString('zh-CN')
+            });
+            localStorage.setItem('feedbacks', JSON.stringify(feedbacks));
+            
+            document.getElementById('feedbackText').value = '';
+            closeModal('feedbackModal');
+            showToast('反馈提交成功，感谢您的建议！', 'success');
+        }
+
+        // ==================== 管理后台 ====================
+        function showAdminPanel() {
+            renderUserList();
+            document.getElementById('adminModal').classList.add('active');
+        }
+
+        function renderUserList() {
+            const container = document.getElementById('userList');
+            const onlineCount = userDatabase.filter(u => u.status === 'online').length;
+            document.getElementById('adminOnlineUsers').textContent = onlineCount;
+            document.getElementById('adminTotalUsers').textContent = userDatabase.length;
+            
+            container.innerHTML = userDatabase.map(user => `
+                <div class="user-item">
+                    <div class="user-item-left">
+                        <div class="user-avatar">${user.name.charAt(0)}</div>
+                        <div class="user-info">
+                            <h4>${user.name}</h4>
+                            <p>${user.role} · ${user.dept || '未设置部门'}</p>
+                        </div>
+                    </div>
+                    <div class="user-status ${user.status}">${user.status === 'online' ? '在线' : '离线'}</div>
+                </div>
+            `).join('');
+        }
+
+        // ==================== 设置 ====================
+        function showSettings() {
+            showToast('设置功能开发中...', 'info');
+        }
+
+        // ==================== 模态框控制 ====================
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('active');
+            
+            if (modalId === 'cameraModal' && currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+            }
+        }
+
+        // ==================== 提示消息 ====================
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            toast.className = 'toast ' + type;
+            toast.innerHTML = `<i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'exclamation-circle' : type === 'warning' ? 'exclamation-triangle' : 'info-circle'}"></i>${message}`;
+            toast.classList.add('show');
+            
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        // ==================== 登录标签切换 ====================
+        document.querySelectorAll('.login-tab').forEach(tab => {
+            tab.addEventListener('click', function() {
+                document.querySelectorAll('.login-tab').forEach(t => t.classList.remove('active'));
+                this.classList.add('active');
+                
+                const type = this.dataset.type;
+                document.getElementById('accountLogin').style.display = type === 'account' ? 'block' : 'none';
+                document.getElementById('phoneLogin').style.display = type === 'phone' ? 'block' : 'none';
+            });
+        });
+
+        // ==================== 页面加载时恢复数据 ====================
+        window.addEventListener('load', function() {
+            const savedUser = localStorage.getItem('currentUser');
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+                document.getElementById('loginPage').style.display = 'none';
+                document.getElementById('mainPage').style.display = 'block';
+                updateProfileDisplay();
+            }
+            
+            const savedRoad = localStorage.getItem('currentRoad');
+            if (savedRoad) {
+                currentRoad = JSON.parse(savedRoad);
+                document.getElementById('currentRoadName').textContent = currentRoad.name;
+                document.getElementById('currentRoadLength').textContent = currentRoad.length + ' km';
+                document.getElementById('currentRoadType').textContent = currentRoad.type;
+                document.getElementById('currentRoadDate').textContent = currentRoad.date;
+            }
+        });
+
+        // ==================== 键盘事件 ====================
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.modal.active').forEach(modal => {
+                    modal.classList.remove('active');
+                });
+                if (document.getElementById('mapPage').classList.contains('active')) {
+                    closeFullMap();
+                }
+            }
+        });
+
+        // ==================== 市民监督功能 ====================
+        
+        // 生成市民临时码
+        function generateCitizenCode() {
+            const date = new Date();
+            const year = date.getFullYear();
+            const random = Math.floor(Math.random() * 90000) + 10000;
+            return `CIT-${year}-${random}`;
+        }
+        
+        // 进入市民模式
+        function enterCitizenMode() {
+            // 生成或获取市民码
+            let savedCode = localStorage.getItem('citizenCode');
+            if (!savedCode) {
+                savedCode = generateCitizenCode();
+                localStorage.setItem('citizenCode', savedCode);
+            }
+            citizenCode = savedCode;
+            document.getElementById('citizenCode').textContent = citizenCode;
+            
+            // 获取位置信息
+            getCitizenLocation();
+            
+            // 显示市民页面
+            document.getElementById('loginPage').style.display = 'none';
+            document.getElementById('citizenPage').classList.add('active');
+            isCitizenMode = true;
+            
+            // 渲染市民记录
+            renderCitizenRecords();
+            
+            showToast('欢迎参与道路监督！', 'success');
+        }
+        
+        // 退出市民模式
+        function exitCitizenMode() {
+            document.getElementById('citizenPage').classList.remove('active');
+            document.getElementById('loginPage').style.display = 'flex';
+            isCitizenMode = false;
+        }
+        
+        // 获取市民位置
+        function getCitizenLocation() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    function(position) {
+                        const lng = position.coords.longitude;
+                        const lat = position.coords.latitude;
+                        
+                        // 使用高德地图逆地理编码
+                        AMap.plugin('AMap.Geocoder', function() {
+                            const geocoder = new AMap.Geocoder({ radius: 1000 });
+                            geocoder.getAddress([lng, lat], function(status, result) {
+                                if (status === 'complete' && result.regeocode) {
+                                    const address = result.regeocode.formattedAddress;
+                                    document.getElementById('citizenLocation').value = address;
+                                }
+                            });
+                        });
+                    },
+                    function(error) {
+                        console.log('定位失败:', error);
+                        document.getElementById('citizenLocation').value = '定位失败，请手动输入';
+                    }
+                );
+            }
+        }
+        
+        // 复制市民码
+        function copyCitizenCode() {
+            const code = document.getElementById('citizenCode').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                showToast('上报码已复制到剪贴板', 'success');
+            }).catch(() => {
+                showToast('复制失败，请手动复制', 'error');
+            });
+        }
+        
+        // 保存市民码图片
+        function saveCitizenCodeImage() {
+            showToast('截图保存功能开发中...', 'info');
+        }
+        
+        // 切换市民页面标签
+        function switchCitizenTab(tab) {
+            document.querySelectorAll('.citizen-nav-item').forEach(item => item.classList.remove('active'));
+            
+            if (tab === 'home') {
+                document.querySelectorAll('.citizen-nav-item')[0].classList.add('active');
+                document.getElementById('citizenHomePage').classList.add('active');
+            } else if (tab === 'records') {
+                document.querySelectorAll('.citizen-nav-item')[1].classList.add('active');
+                renderCitizenRecords();
+            } else if (tab === 'stats') {
+                document.querySelectorAll('.citizen-nav-item')[3].classList.add('active');
+                showToast('统计功能开发中...', 'info');
+            }
+        }
+        
+        // 选择道路类型
+        function selectCitizenRoadType(element, type) {
+            document.querySelectorAll('.road-type-btn').forEach(btn => btn.classList.remove('selected'));
+            element.classList.add('selected');
+            citizenSelectedRoadType = type;
+            
+            // 同步更新下拉框
+            document.getElementById('citizenRoadType').value = type;
+        }
+        
+        // 打开市民相机
+        function openCitizenCamera() {
+            document.getElementById('citizenCameraModal').classList.add('active');
+            resetCitizenCamera();
+        }
+        
+        // 重置市民相机
+        function resetCitizenCamera() {
+            document.getElementById('citizenCameraPlaceholder').style.display = 'block';
+            document.getElementById('citizenCameraVideo').style.display = 'none';
+            document.getElementById('citizenCapturedImage').style.display = 'none';
+            document.getElementById('citizenCaptureBtn').style.display = 'inline-flex';
+            document.getElementById('citizenRetakeBtn').style.display = 'none';
+            document.getElementById('citizenNextBtn').style.display = 'none';
+            citizenCapturedImage = null;
+            startCitizenCamera();
+        }
+        
+        // 启动市民相机
+        async function startCitizenCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
+                });
+                citizenCurrentStream = stream;
+                const video = document.getElementById('citizenCameraVideo');
+                video.srcObject = stream;
+                document.getElementById('citizenCameraPlaceholder').style.display = 'none';
+                video.style.display = 'block';
+            } catch (err) {
+                showToast('无法访问相机，请检查权限', 'error');
+            }
+        }
+        
+        // 拍摄市民照片
+        function captureCitizenPhoto() {
+            const video = document.getElementById('citizenCameraVideo');
+            const canvas = document.getElementById('citizenCameraCanvas');
+            const img = document.getElementById('citizenCapturedImage');
+            
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+            
+            citizenCapturedImage = canvas.toDataURL('image/jpeg', 0.9);
+            img.src = citizenCapturedImage;
+            
+            video.style.display = 'none';
+            img.style.display = 'block';
+            
+            document.getElementById('citizenCaptureBtn').style.display = 'none';
+            document.getElementById('citizenRetakeBtn').style.display = 'inline-flex';
+            document.getElementById('citizenNextBtn').style.display = 'inline-flex';
+            
+            if (citizenCurrentStream) {
+                citizenCurrentStream.getTracks().forEach(track => track.stop());
+            }
+        }
+        
+        // 重拍市民照片
+        function retakeCitizenPhoto() {
+            resetCitizenCamera();
+        }
+        
+        // 显示市民上传表单
+        function showCitizenUploadForm() {
+            closeModal('citizenCameraModal');
+            
+            // 显示预览图
+            document.getElementById('citizenPreviewImage').innerHTML = `<img src="${citizenCapturedImage}" style="width:100%;border-radius:12px;">`;
+            
+            // 获取位置
+            getCitizenLocation();
+            
+            document.getElementById('citizenUploadFormModal').classList.add('active');
+        }
+        
+        // 市民语音输入
+        function toggleCitizenVoiceInput() {
+            if (!recognition) {
+                showToast('您的浏览器不支持语音识别', 'warning');
+                return;
+            }
+            if (isRecording) {
+                recognition.stop();
+            } else {
+                const btn = document.getElementById('citizenVoiceBtn');
+                const text = document.getElementById('citizenVoiceText');
+                btn.classList.add('recording');
+                text.textContent = '正在录音...';
+                isRecording = true;
+                
+                recognition.onresult = function(event) {
+                    const transcript = event.results[0][0].transcript;
+                    const desc = document.getElementById('citizenDescription');
+                    desc.value = (desc.value ? desc.value + ' ' : '') + transcript;
+                    stopCitizenRecording();
+                };
+                
+                recognition.onerror = function() {
+                    showToast('语音识别失败', 'error');
+                    stopCitizenRecording();
+                };
+                
+                recognition.onend = stopCitizenRecording;
+                recognition.start();
+            }
+        }
+        
+        function stopCitizenRecording() {
+            isRecording = false;
+            const btn = document.getElementById('citizenVoiceBtn');
+            const text = document.getElementById('citizenVoiceText');
+            if (btn) {
+                btn.classList.remove('recording');
+                text.textContent = '点击语音描述';
+            }
+        }
+        
+        // 提交市民上报
+        function submitCitizenReport() {
+            const roadType = document.getElementById('citizenRoadType').value;
+            const roadName = document.getElementById('citizenRoadName').value.trim();
+            const location = document.getElementById('citizenLocation').value.trim();
+            const description = document.getElementById('citizenDescription').value.trim();
+            const contact = document.getElementById('citizenContact').value.trim();
+            const confirmed = document.getElementById('citizenConfirm').checked;
+            
+            if (!roadType) {
+                showToast('请选择道路类型', 'warning');
+                return;
+            }
+            if (!roadName) {
+                showToast('请输入道路名称', 'warning');
+                return;
+            }
+            if (!citizenCapturedImage) {
+                showToast('请拍摄病害照片', 'warning');
+                return;
+            }
+            if (!confirmed) {
+                showToast('请确认信息真实有效', 'warning');
+                return;
+            }
+            
+            // 生成上报编号
+            const reportNo = `${citizenCode}-${String(citizenReports.length + 1).padStart(3, '0')}`;
+            
+            // 创建上报记录
+            const report = {
+                id: Date.now(),
+                reportNo: reportNo,
+                citizenCode: citizenCode,
+                roadType: roadType,
+                roadTypeName: getRoadTypeName(roadType),
+                roadName: roadName,
+                location: location,
+                description: description,
+                contact: contact,
+                image: citizenCapturedImage,
+                timestamp: new Date().toLocaleString('zh-CN'),
+                status: 'pending',
+                statusText: '待审核',
+                progress: 20
+            };
+            
+            citizenReports.unshift(report);
+            localStorage.setItem('citizenReports', JSON.stringify(citizenReports));
+            
+            // 显示成功页面
+            closeModal('citizenUploadFormModal');
+            document.getElementById('citizenReportNo').textContent = reportNo;
+            document.getElementById('citizenSuccessModal').classList.add('active');
+            
+            // 重置表单
+            document.getElementById('citizenRoadType').value = '';
+            document.getElementById('citizenRoadName').value = '';
+            document.getElementById('citizenDescription').value = '';
+            document.getElementById('citizenContact').value = '';
+            document.getElementById('citizenConfirm').checked = false;
+            citizenCapturedImage = null;
+            
+            // 更新记录列表
+            renderCitizenRecords();
+        }
+        
+        // 获取道路类型名称
+        function getRoadTypeName(type) {
+            const typeMap = {
+                'municipal': '市政道路',
+                'highway': '高速公路',
+                'provincial': '省道',
+                'county': '县道',
+                'village': '乡村道路',
+                'bridge': '桥梁',
+                'internal': '内部道路',
+                'fitness': '健身步道',
+                'park': '园区道路',
+                'other': '其他'
+            };
+            return typeMap[type] || '其他';
+        }
+        
+        // 渲染市民记录
+        function renderCitizenRecords() {
+            const container = document.getElementById('citizenRecordsList');
+            
+            if (citizenReports.length === 0) {
+                container.innerHTML = '<div class="empty-state"><i class="fas fa-inbox"></i><p>暂无上报记录</p></div>';
+                return;
+            }
+            
+            container.innerHTML = citizenReports.map(report => `
+                <div class="citizen-record-item">
+                    <div class="citizen-record-header">
+                        <span class="citizen-record-id">${report.reportNo}</span>
+                        <span class="citizen-record-status ${report.status}">${report.statusText}</span>
+                    </div>
+                    <div class="citizen-record-info">
+                        <div><i class="fas fa-road"></i>${report.roadName}</div>
+                        <div><i class="fas fa-map-marker-alt"></i>${report.location || '位置已记录'}</div>
+                        <div><i class="fas fa-clock"></i>${report.timestamp}</div>
+                    </div>
+                    <div class="citizen-record-progress">
+                        <div class="citizen-progress-bar">
+                            <div class="citizen-progress-fill" style="width:${report.progress}%"></div>
+                        </div>
+                        <span class="citizen-progress-text">${report.progress}%</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        // 市民帮助
+        function showCitizenHelp() {
+            showToast('市民监督功能帮助：拍照/录像/语音上报道路病害，无需注册登录', 'info');
+        }
+        
+        // 分享功能
+        function shareToWechat() {
+            showToast('请使用微信扫一扫分享', 'info');
+        }
+        
+        function shareToMoments() {
+            showToast('请使用微信朋友圈分享', 'info');
+        }
+        
+        function shareToWeibo() {
+            showToast('请使用微博分享', 'info');
+        }
+        
+        function copyShareLink() {
+            const link = window.location.href;
+            navigator.clipboard.writeText(link).then(() => {
+                showToast('链接已复制', 'success');
+            });
+        }
+        
+        // 打开市民录像
+        function openCitizenVideo() {
+            showToast('录像功能开发中，请使用拍照功能', 'info');
+        }
+        
+        // 打开市民语音
+        function openCitizenVoice() {
+            showToast('语音上报功能开发中，请使用拍照功能', 'info');
+        }
+        
+        // ==================== 随车行驶监督功能 ====================
+        
+        // 随车行驶监督变量
+        let driveMonitorActive = false;
+        let driveMonitorStartTime = null;
+        let driveMonitorTimer = null;
+        let driveMonitorDistance = 0;
+        let driveMonitorPath = [];
+        let driveMonitorWatchId = null;
+        let driveMonitorAudioContext = null;
+        let driveMonitorAudioAnalyser = null;
+        let driveMonitorAudioStream = null;
+        let driveMonitorAccelData = [];
+        let driveMonitorEvents = [];
+        let driveMonitorCameraStream = null;
+        let driveMonitorFrameInterval = null;
+        
+        // 传感器数据
+        let sensorData = {
+            bump: { count: 0, severity: 0, maxAccel: 0 },
+            noise: { avg: 0, max: 0, samples: [] },
+            water: { detected: false, confidence: 0 },
+            marking: { clarity: 100, issues: 0 },
+            debris: { detected: false, items: 0 },
+            light: { avg: 0, issues: 0 }
+        };
+        
+        // 进入随车行驶监督模式
+        function enterDriveMonitorMode() {
+            document.getElementById('loginPage').style.display = 'none';
+            document.getElementById('driveMonitorPage').classList.add('active');
+            document.getElementById('drivePermissionModal').classList.add('active');
+        }
+        
+        // 退出随车行驶监督模式
+        function exitDriveMonitorMode() {
+            if (driveMonitorActive) {
+                stopDriveMonitor();
+            }
+            document.getElementById('driveMonitorPage').classList.remove('active');
+            document.getElementById('loginPage').style.display = 'flex';
+        }
+        
+        // 申请权限
+        async function requestDrivePermissions() {
+            closeModal('drivePermissionModal');
+            
+            try {
+                // 请求摄像头权限
+                const cameraStream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'environment' },
+                    audio: false
+                });
+                driveMonitorCameraStream = cameraStream;
+                
+                // 请求麦克风权限
+                const audioStream = await navigator.mediaDevices.getUserMedia({ 
+                    video: false,
+                    audio: true
+                });
+                driveMonitorAudioStream = audioStream;
+                initAudioAnalysis(audioStream);
+                
+                // 请求位置权限
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(
+                        () => { showToast('权限申请成功，可以开始监测', 'success'); },
+                        () => { showToast('位置权限被拒绝，部分功能受限', 'warning'); }
+                    );
+                }
+                
+                // 请求加速度计权限（iOS 13+）
+                if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+                    const permission = await DeviceMotionEvent.requestPermission();
+                    if (permission === 'granted') {
+                        startAccelMonitoring();
+                    }
+                } else {
+                    startAccelMonitoring();
+                }
+                
+            } catch (err) {
+                showToast('权限申请失败: ' + err.message, 'error');
+            }
+        }
+        
+        // 初始化音频分析
+        function initAudioAnalysis(stream) {
+            driveMonitorAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const source = driveMonitorAudioContext.createMediaStreamSource(stream);
+            driveMonitorAudioAnalyser = driveMonitorAudioContext.createAnalyser();
+            driveMonitorAudioAnalyser.fftSize = 256;
+            source.connect(driveMonitorAudioAnalyser);
+        }
+        
+        // 开始加速度监测
+        function startAccelMonitoring() {
+            window.addEventListener('devicemotion', handleDeviceMotion);
+        }
+        
+        // 处理设备运动数据
+        function handleDeviceMotion(event) {
+            if (!driveMonitorActive) return;
+            
+            const accel = event.accelerationIncludingGravity;
+            if (!accel) return;
+            
+            const x = accel.x || 0;
+            const y = accel.y || 0;
+            const z = accel.z || 0;
+            
+            // 计算总加速度
+            const totalAccel = Math.sqrt(x*x + y*y + z*z);
+            
+            // 记录数据
+            driveMonitorAccelData.push({
+                time: Date.now(),
+                x, y, z, total: totalAccel
+            });
+            
+            // 只保留最近100个数据点
+            if (driveMonitorAccelData.length > 100) {
+                driveMonitorAccelData.shift();
+            }
+            
+            // 检测颠簸（加速度突变）
+            if (totalAccel > 15) {
+                sensorData.bump.count++;
+                sensorData.bump.maxAccel = Math.max(sensorData.bump.maxAccel, totalAccel);
+                
+                // 记录事件
+                addDriveEvent('bump', '检测到路面颠簸', totalAccel > 20 ? '严重' : '轻微');
+                
+                // 更新UI
+                updateSensorUI('sensorBump', 'warning', '颠簸 detected', `检测到 ${sensorData.bump.count} 次`);
+            }
+        }
+        
+        // 开始监测
+        function startDriveMonitor() {
+            driveMonitorActive = true;
+            driveMonitorStartTime = Date.now();
+            driveMonitorDistance = 0;
+            driveMonitorPath = [];
+            driveMonitorEvents = [];
+            
+            // 重置传感器数据
+            sensorData = {
+                bump: { count: 0, severity: 0, maxAccel: 0 },
+                noise: { avg: 0, max: 0, samples: [] },
+                water: { detected: false, confidence: 0 },
+                marking: { clarity: 100, issues: 0 },
+                debris: { detected: false, items: 0 },
+                light: { avg: 0, issues: 0 }
+            };
+            
+            // 更新UI
+            document.getElementById('driveStartBtn').style.display = 'none';
+            document.getElementById('driveStopBtn').style.display = 'flex';
+            document.getElementById('driveMonitorStatus').textContent = '监测中';
+            document.getElementById('driveMonitorStatus').className = 'drive-status-value active';
+            document.getElementById('driveReportSection').style.display = 'none';
+            document.getElementById('driveTimeline').style.display = 'none';
+            
+            // 开始计时器
+            driveMonitorTimer = setInterval(updateDriveTimer, 1000);
+            
+            // 开始位置追踪
+            if (navigator.geolocation) {
+                driveMonitorWatchId = navigator.geolocation.watchPosition(
+                    handlePositionUpdate,
+                    (err) => console.log('定位错误:', err),
+                    { enableHighAccuracy: true, maximumAge: 1000 }
+                );
+            }
+            
+            // 开始噪音监测
+            startNoiseMonitoring();
+            
+            // 开始摄像头监测
+            startCameraMonitoring();
+            
+            showToast('随车行驶监测已开始', 'success');
+        }
+        
+        // 停止监测
+        function stopDriveMonitor() {
+            driveMonitorActive = false;
+            
+            // 清除计时器
+            if (driveMonitorTimer) {
+                clearInterval(driveMonitorTimer);
+                driveMonitorTimer = null;
+            }
+            
+            // 停止位置追踪
+            if (driveMonitorWatchId) {
+                navigator.geolocation.clearWatch(driveMonitorWatchId);
+                driveMonitorWatchId = null;
+            }
+            
+            // 停止噪音监测
+            stopNoiseMonitoring();
+            
+            // 停止摄像头监测
+            stopCameraMonitoring();
+            
+            // 更新UI
+            document.getElementById('driveStartBtn').style.display = 'flex';
+            document.getElementById('driveStopBtn').style.display = 'none';
+            document.getElementById('driveMonitorStatus').textContent = '已结束';
+            document.getElementById('driveMonitorStatus').className = 'drive-status-value inactive';
+            
+            // 生成报告
+            generateDriveReport();
+            
+            showToast('监测已结束，报告已生成', 'success');
+        }
+        
+        // 切换监测状态
+        function toggleDriveMonitor() {
+            if (driveMonitorActive) {
+                stopDriveMonitor();
+            } else {
+                startDriveMonitor();
+            }
+        }
+        
+        // 更新计时器
+        function updateDriveTimer() {
+            if (!driveMonitorStartTime) return;
+            
+            const elapsed = Math.floor((Date.now() - driveMonitorStartTime) / 1000);
+            const hours = Math.floor(elapsed / 3600).toString().padStart(2, '0');
+            const minutes = Math.floor((elapsed % 3600) / 60).toString().padStart(2, '0');
+            const seconds = (elapsed % 60).toString().padStart(2, '0');
+            
+            document.getElementById('driveMonitorDuration').textContent = `${hours}:${minutes}:${seconds}`;
+        }
+        
+        // 处理位置更新
+        function handlePositionUpdate(position) {
+            const { latitude, longitude, speed } = position.coords;
+            
+            driveMonitorPath.push({
+                lat: latitude,
+                lng: longitude,
+                time: Date.now(),
+                speed: speed || 0
+            });
+            
+            // 计算行驶距离
+            if (driveMonitorPath.length > 1) {
+                const lastPos = driveMonitorPath[driveMonitorPath.length - 2];
+                const distance = calculateDistance(lastPos.lat, lastPos.lng, latitude, longitude);
+                driveMonitorDistance += distance;
+            }
+            
+            document.getElementById('driveMonitorDistance').textContent = driveMonitorDistance.toFixed(1) + ' km';
+        }
+        
+        // 计算两点间距离（km）
+        function calculateDistance(lat1, lng1, lat2, lng2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLng = (lng2 - lng1) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLng/2) * Math.sin(dLng/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        }
+        
+        // 开始噪音监测
+        function startNoiseMonitoring() {
+            if (!driveMonitorAudioAnalyser) return;
+            
+            const bufferLength = driveMonitorAudioAnalyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+            
+            function analyzeNoise() {
+                if (!driveMonitorActive) return;
+                
+                driveMonitorAudioAnalyser.getByteFrequencyData(dataArray);
+                
+                // 计算平均音量
+                let sum = 0;
+                for (let i = 0; i < bufferLength; i++) {
+                    sum += dataArray[i];
+                }
+                const avg = sum / bufferLength;
+                const db = Math.round(20 * Math.log10(avg / 255) + 100);
+                
+                sensorData.noise.samples.push(db);
+                sensorData.noise.avg = sensorData.noise.samples.reduce((a, b) => a + b, 0) / sensorData.noise.samples.length;
+                sensorData.noise.max = Math.max(sensorData.noise.max, db);
+                
+                // 更新UI
+                document.getElementById('noiseValue').textContent = db + ' dB';
+                
+                // 检测异常噪音
+                if (db > 80) {
+                    updateSensorUI('sensorNoise', 'warning', '噪音较大', db + ' dB');
+                } else if (db > 90) {
+                    updateSensorUI('sensorNoise', 'danger', '噪音严重', db + ' dB');
+                } else {
+                    updateSensorUI('sensorNoise', 'active', '正常', db + ' dB');
+                }
+                
+                requestAnimationFrame(analyzeNoise);
+            }
+            
+            analyzeNoise();
+        }
+        
+        // 停止噪音监测
+        function stopNoiseMonitoring() {
+            if (driveMonitorAudioStream) {
+                driveMonitorAudioStream.getTracks().forEach(track => track.stop());
+            }
+            if (driveMonitorAudioContext) {
+                driveMonitorAudioContext.close();
+            }
+        }
+        
+        // 开始摄像头监测
+        function startCameraMonitoring() {
+            if (!driveMonitorCameraStream) return;
+            
+            // 模拟摄像头分析（实际实现需要AI模型）
+            driveMonitorFrameInterval = setInterval(() => {
+                if (!driveMonitorActive) return;
+                
+                // 模拟检测结果
+                simulateCameraDetection();
+            }, 3000);
+        }
+        
+        // 停止摄像头监测
+        function stopCameraMonitoring() {
+            if (driveMonitorFrameInterval) {
+                clearInterval(driveMonitorFrameInterval);
+                driveMonitorFrameInterval = null;
+            }
+            if (driveMonitorCameraStream) {
+                driveMonitorCameraStream.getTracks().forEach(track => track.stop());
+            }
+        }
+        
+        // 模拟摄像头检测（实际应用中使用AI模型）
+        function simulateCameraDetection() {
+            const rand = Math.random();
+            
+            // 模拟积水检测
+            if (rand < 0.05) {
+                sensorData.water.detected = true;
+                sensorData.water.confidence = Math.floor(Math.random() * 30) + 70;
+                updateSensorUI('sensorWater', 'warning', '有积水', '检测到积水');
+                addDriveEvent('water', '检测到道路积水', '中等');
+            }
+            
+            // 模拟标线检测
+            if (rand < 0.03) {
+                sensorData.marking.issues++;
+                sensorData.marking.clarity = Math.max(0, sensorData.marking.clarity - 5);
+                updateSensorUI('sensorMarking', 'warning', '标线模糊', '清晰度下降');
+                addDriveEvent('marking', '交通标线不清晰', '轻微');
+            }
+            
+            // 模拟杂物检测
+            if (rand < 0.02) {
+                sensorData.debris.detected = true;
+                sensorData.debris.items++;
+                updateSensorUI('sensorDebris', 'danger', '有杂物', '检测到路面杂物');
+                addDriveEvent('debris', '检测到路面杂物/垃圾', '中等');
+            }
+        }
+        
+        // 更新传感器UI
+        function updateSensorUI(elementId, status, value, desc) {
+            const card = document.getElementById(elementId);
+            if (!card) return;
+            
+            card.className = 'drive-sensor-card ' + status;
+            const valueEl = card.querySelector('.drive-sensor-value');
+            const descEl = card.querySelector('.drive-sensor-desc');
+            
+            if (valueEl) valueEl.textContent = value;
+            if (descEl) descEl.textContent = desc;
+        }
+        
+        // 添加行驶事件
+        function addDriveEvent(type, desc, severity) {
+            const event = {
+                type,
+                desc,
+                severity,
+                time: new Date().toLocaleTimeString('zh-CN'),
+                position: driveMonitorPath.length > 0 ? driveMonitorPath[driveMonitorPath.length - 1] : null
+            };
+            
+            driveMonitorEvents.push(event);
+            renderDriveTimeline();
+        }
+        
+        // 渲染时间线
+        function renderDriveTimeline() {
+            const container = document.getElementById('driveTimelineList');
+            if (!container) return;
+            
+            const iconMap = {
+                bump: 'wave-square',
+                noise: 'volume-up',
+                water: 'tint',
+                marking: 'road',
+                debris: 'trash',
+                light: 'lightbulb'
+            };
+            
+            container.innerHTML = driveMonitorEvents.slice(-10).map(event => `
+                <div class="drive-timeline-item">
+                    <div class="drive-timeline-icon ${event.type}">
+                        <i class="fas fa-${iconMap[event.type] || 'exclamation'}"></i>
+                    </div>
+                    <div class="drive-timeline-time">${event.time}</div>
+                    <div class="drive-timeline-content">
+                        <div class="drive-timeline-type">${event.desc}</div>
+                        <div class="drive-timeline-desc">严重程度: ${event.severity}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        // 生成监测报告
+        function generateDriveReport() {
+            // 计算各项评分
+            const bumpScore = Math.max(0, 100 - sensorData.bump.count * 5);
+            const noiseScore = sensorData.noise.avg < 60 ? 100 : sensorData.noise.avg < 75 ? 80 : sensorData.noise.avg < 85 ? 60 : 40;
+            const waterScore = sensorData.water.detected ? 70 : 100;
+            const markingScore = sensorData.marking.clarity;
+            const debrisScore = sensorData.debris.detected ? 60 : 100;
+            const lightScore = 90; // 简化处理
+            
+            // 综合评分
+            const totalScore = Math.round((bumpScore + noiseScore + waterScore + markingScore + debrisScore + lightScore) / 6);
+            
+            // 更新报告UI
+            document.getElementById('driveScoreValue').textContent = totalScore;
+            document.getElementById('driveScoreCircle').style.setProperty('--score-deg', (totalScore / 100 * 360) + 'deg');
+            document.getElementById('driveScoreLabel').textContent = totalScore >= 80 ? '道路状况良好' : totalScore >= 60 ? '道路状况一般' : '道路状况较差';
+            
+            // 各项评分
+            setReportValue('reportBump', bumpScore);
+            setReportValue('reportNoise', noiseScore);
+            setReportValue('reportWater', waterScore);
+            setReportValue('reportMarking', markingScore);
+            setReportValue('reportDebris', debrisScore);
+            setReportValue('reportLight', lightScore);
+            
+            // 显示报告
+            document.getElementById('driveReportSection').style.display = 'block';
+            document.getElementById('driveTimeline').style.display = 'block';
+            
+            // 保存报告
+            saveDriveReport({
+                date: new Date().toLocaleString('zh-CN'),
+                duration: document.getElementById('driveMonitorDuration').textContent,
+                distance: driveMonitorDistance.toFixed(1),
+                score: totalScore,
+                details: { bumpScore, noiseScore, waterScore, markingScore, debrisScore, lightScore },
+                events: driveMonitorEvents
+            });
+        }
+        
+        // 设置报告值
+        function setReportValue(elementId, score) {
+            const el = document.getElementById(elementId);
+            if (!el) return;
+            
+            el.textContent = score + '分';
+            el.className = 'drive-report-value ' + (score >= 80 ? 'good' : score >= 60 ? 'fair' : 'poor');
+        }
+        
+        // 保存行驶报告
+        function saveDriveReport(report) {
+            let reports = JSON.parse(localStorage.getItem('driveMonitorReports') || '[]');
+            reports.unshift(report);
+            if (reports.length > 50) reports = reports.slice(0, 50);
+            localStorage.setItem('driveMonitorReports', JSON.stringify(reports));
+        }
+        
+        // 切换随车行驶标签
+        function switchDriveTab(tab) {
+            document.querySelectorAll('.citizen-bottom-nav .citizen-nav-item').forEach(item => item.classList.remove('active'));
+            
+            if (tab === 'home') {
+                document.querySelectorAll('.citizen-bottom-nav .citizen-nav-item')[0].classList.add('active');
+                document.getElementById('driveMonitorHomePage').classList.add('active');
+            } else if (tab === 'reports') {
+                document.querySelectorAll('.citizen-bottom-nav .citizen-nav-item')[1].classList.add('active');
+                showToast('报告功能开发中', 'info');
+            } else if (tab === 'history') {
+                document.querySelectorAll('.citizen-bottom-nav .citizen-nav-item')[3].classList.add('active');
+                showDriveHistory();
+            }
+        }
+        
+        // 显示历史记录
+        function showDriveHistory() {
+            const reports = JSON.parse(localStorage.getItem('driveMonitorReports') || '[]');
+            if (reports.length === 0) {
+                showToast('暂无历史记录', 'info');
+                return;
+            }
+            
+            let historyHtml = '<div style="padding:20px;"><h3 style="margin-bottom:15px;">历史监测记录</h3>';
+            reports.forEach((report, index) => {
+                historyHtml += `
+                    <div style="background:white;border-radius:12px;padding:15px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                            <span style="font-weight:600;">${report.date}</span>
+                            <span style="color:${report.score >= 80 ? '#10b981' : report.score >= 60 ? '#f59e0b' : '#ef4444'};font-weight:700;">${report.score}分</span>
+                        </div>
+                        <div style="font-size:13px;color:#64748b;">
+                            <div>时长: ${report.duration} | 距离: ${report.distance} km</div>
+                            <div>事件: ${report.events.length} 个</div>
+                        </div>
+                    </div>
+                `;
+            });
+            historyHtml += '</div>';
+            
+            showModal('历史记录', historyHtml);
+        }
+        
+        // 显示随车行驶帮助
+        function showDriveMonitorHelp() {
+            const helpHtml = `
+                <div style="padding:20px;line-height:1.8;">
+                    <h3 style="margin-bottom:15px;color:#2563eb;">随车行驶监督功能说明</h3>
+                    <p style="margin-bottom:10px;"><strong>📱 使用方法：</strong></p>
+                    <ol style="margin-left:20px;margin-bottom:15px;">
+                        <li>将手机固定在车内稳定位置</li>
+                        <li>确保摄像头对准前方道路</li>
+                        <li>点击"开始监测"按钮</li>
+                        <li>正常行驶，系统自动检测</li>
+                        <li>结束行驶后点击"结束监测"</li>
+                    </ol>
+                    <p style="margin-bottom:10px;"><strong>📊 检测内容：</strong></p>
+                    <ul style="margin-left:20px;margin-bottom:15px;">
+                        <li>路面颠簸/坑洞（加速度计）</li>
+                        <li>道路噪音水平（麦克风）</li>
+                        <li>道路积水情况（摄像头+AI）</li>
+                        <li>交通标线清晰度（摄像头+AI）</li>
+                        <li>路面杂物/垃圾（摄像头+AI）</li>
+                        <li>道路照明情况（光线传感器）</li>
+                    </ul>
+                    <p style="font-size:13px;color:#64748b;">注：AI检测功能需要网络连接，部分功能需要授权相关权限。</p>
+                </div>
+            `;
+            showModal('使用帮助', helpHtml);
+        }
+        
+        // 显示模态框
+        function showModal(title, content) {
+            const modal = document.createElement('div');
+            modal.className = 'modal active';
+            modal.innerHTML = `
+                <div class="modal-content" style="max-height:80vh;overflow-y:auto;">
+                    <div class="modal-header">
+                        <div class="modal-title">${title}</div>
+                        <button class="modal-close" onclick="this.closest('.modal').remove()"><i class="fas fa-times"></i></button>
+                    </div>
+                    <div class="modal-body">${content}</div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+    </script>
+</body>
+</html>
